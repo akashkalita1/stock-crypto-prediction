@@ -251,8 +251,13 @@ def forecast(
     model.eval()
 
     mean = np.mean(mc_predictions, axis=0)
-    lower = np.percentile(mc_predictions, 5, axis=0)
-    upper = np.percentile(mc_predictions, 95, axis=0)
+    lower = np.percentile(mc_predictions, 10, axis=0)
+    upper = np.percentile(mc_predictions, 90, axis=0)
+
+    # Enforce minimum band width of 2% of mean forecast price
+    band_min = np.mean(mean) * 0.02
+    lower = np.minimum(lower, mean - band_min)
+    upper = np.maximum(upper, mean + band_min)
 
     if interval == "1d":
         forecast_dates = pd.bdate_range(

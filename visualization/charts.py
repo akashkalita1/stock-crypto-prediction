@@ -130,6 +130,12 @@ def plot_forecast(
     ax.fill_between(forecast_dates, lower, upper, color="orange", alpha=0.3,
                     label="90 % Confidence Band")
 
+    ax.set_xlim(
+        df.index[-180],
+        pd.to_datetime(forecast_dict["forecast_dates"][-1])
+        + pd.Timedelta(days=5)
+    )
+
     ax.set_title(f"{ticker} — Price Forecast ({n} days)", fontsize=14)
     ax.set_xlabel("Date")
     ax.set_ylabel("Price (USD)")
