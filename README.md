@@ -2,59 +2,74 @@
 
 # 📈 Stock & Crypto Price Predictor
 
-### **LSTM Neural Network vs Linear Regression — Head-to-Head Backtesting**
+### **LSTM Neural Network vs Linear Regression — End-to-End Forecasting Pipeline**
 
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.2+-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.4+-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white)](https://scikit-learn.org)
 [![pandas](https://img.shields.io/badge/pandas-2.2+-150458?style=for-the-badge&logo=pandas&logoColor=white)](https://pandas.pydata.org)
+[![Flask](https://img.shields.io/badge/Flask-3.0+-000000?style=for-the-badge&logo=flask&logoColor=white)](https://flask.palletsprojects.com)
+[![Release](https://img.shields.io/github/v/release/akashkalita1/stock-crypto-prediction?style=for-the-badge)](https://github.com/akashkalita1/stock-crypto-prediction/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
 <br>
 
-A modular, end-to-end Python CLI application that predicts stock and cryptocurrency prices using a **2-layer LSTM** (PyTorch) and a **Linear Regression baseline** (scikit-learn). Fetches real data via Yahoo Finance, engineers technical indicators, trains both models, evaluates them head-to-head, and generates publication-quality backtesting charts.
+A modular, end-to-end Python CLI application that predicts stock and cryptocurrency prices using a **2-layer LSTM** (PyTorch) and **Linear Regression baseline** (scikit-learn). Features forward-looking forecasting with confidence intervals, buy/sell/hold signals, portfolio risk metrics, multi-ticker comparison, intraday data support, prediction accuracy tracking, and a dark-themed Flask web dashboard.
 
 **Built with hardware-aware defaults for Apple Silicon — reproducible by default.**
 
 <br>
 
-[Getting Started](#-getting-started) · [Usage](#-usage) · [How It Works](#-how-it-works) · [Results](#-sample-results) · [Configuration](#%EF%B8%8F-configuration)
+[Getting Started](#-getting-started) · [Usage](#-usage) · [How It Works](#-how-it-works) · [Screenshots](#-screenshots) · [Configuration](#%EF%B8%8F-configuration)
 
 ---
 
 </div>
 
-## 🖼️ Sample Results
-
-> Charts generated from a real run: `python main.py --ticker AAPL --start 2020-01-01 --end 2025-01-01`
-
-### Predicted vs Actual Close Price (Test Set)
-
-<p align="center">
-  <img src="docs/images/predictions.png" alt="LSTM vs Linear Regression — AAPL Predicted vs Actual" width="100%">
-</p>
-
-### Feature Engineering Overview
-
-<p align="center">
-  <img src="docs/images/features.png" alt="Technical Indicators — SMA, Volatility, RSI" width="100%">
-</p>
-
----
-
 ## ✨ Features
 
 | | Feature | Details |
-|:---:|---|---|
-| 📊 | **Data Source** | Yahoo Finance — any valid ticker: stocks, crypto, ETFs |
-| 🧮 | **Technical Indicators** | 7-day SMA, 30-day SMA, daily volatility, RSI (14-period) |
+|---|---|---|
+| 📊 | **Data Source** | Yahoo Finance — stocks, crypto, ETFs, any valid ticker |
+| 🕐 | **Intraday Support** | 1m, 5m, 15m, 30m, 1h intervals via `--interval` flag |
+| 🧮 | **Technical Indicators** | SMA_7, SMA_30, daily volatility, RSI (interval-aware windows) |
 | 🧠 | **Deep Learning Model** | 2-layer LSTM with dropout (PyTorch) |
 | 📏 | **Baseline Model** | Linear Regression on flattened windows (scikit-learn) |
-| 📉 | **Evaluation** | MAE and RMSE on a chronological held-out test set |
-| 📈 | **Visualization** | Predicted vs actual chart + 3-panel feature overview chart |
-| 🍎 | **Hardware Aware** | Auto-detects CUDA / MPS / CPU — optimized for Apple Silicon |
-| 🔒 | **Reproducible** | Seeded Python, NumPy, PyTorch — deterministic algorithms enabled |
-| 💾 | **Run Metadata** | Every run saves seed, device, hyperparams, and metrics to JSON |
+| 🔮 | **Future Forecasting** | N-day ahead forecast with Monte Carlo Dropout confidence intervals |
+| 🎯 | **Accuracy Tracker** | Direction accuracy, within-1%/5% rates, best/worst day log |
+| 📢 | **Investment Signals** | RSI + SMA crossover + LSTM trend → composite BUY/SELL/HOLD |
+| 📉 | **Risk Metrics** | Sharpe ratio, max drawdown, annualized volatility, win rate |
+| 🔀 | **Multi-ticker Compare** | Side-by-side Sharpe, drawdown, and forecast return comparison |
+| 🌐 | **Web Dashboard** | Dark-themed Flask dashboard on localhost:5050 |
+| 🍎 | **Hardware Aware** | Auto-detects CUDA / MPS / CPU — Apple Silicon optimized |
+| 🔒 | **Reproducible** | Seeded Python, NumPy, PyTorch — deterministic by default |
+| 💾 | **Run Metadata** | Every run saves seed, device, hyperparams, metrics, signals to JSON |
+
+---
+
+## 📸 Screenshots
+
+### Prediction Backtesting
+![Predictions](docs/images/predictions.png)
+
+### Forward Forecast with Confidence Interval
+![Forecast](docs/images/forecast.png)
+
+### Investment Signals Overlay
+![Signals](docs/images/signals.png)
+
+### Accuracy Tracker
+![Accuracy](docs/images/accuracy.png)
+
+### Multi-Ticker Comparison
+![Comparison](docs/images/comparison.png)
+
+<!-- TODO: manual screenshot — launch with --dashboard, open localhost:5050, save to docs/images/dashboard.png -->
+### Web Dashboard
+![Dashboard](docs/images/dashboard.png)
+
+### Feature Engineering Overview
+![Features](docs/images/features.png)
 
 ---
 
@@ -62,22 +77,31 @@ A modular, end-to-end Python CLI application that predicts stock and cryptocurre
 
 ```
 stock-crypto-prediction/
-├── main.py                  # CLI entry point — orchestrates the full pipeline
-├── config.py                # Hyperparameters, device mode, and constants
-├── hardware.py              # Device detection, seeding, deterministic config
+├── main.py                      # CLI entry point
+├── config.py                    # Hyperparameters and constants
+├── hardware.py                  # Device detection and seeding
 ├── data/
-│   └── ingestion.py         # Fetches OHLCV data from Yahoo Finance
+│   └── ingestion.py             # OHLCV fetch with interval + tz handling
 ├── features/
-│   └── engineering.py       # SMA, volatility, RSI feature engineering
+│   └── engineering.py           # Interval-aware SMA, volatility, RSI
 ├── models/
-│   ├── lstm_model.py        # PyTorch LSTM definition, training & inference
-│   └── baseline.py          # scikit-learn Linear Regression baseline
+│   ├── lstm_model.py            # LSTM + forecast() + MC Dropout
+│   └── baseline.py              # Linear Regression baseline
+├── analysis/
+│   ├── signals.py               # BUY/SELL/HOLD composite signal
+│   ├── risk.py                  # Sharpe, drawdown, volatility, win rate
+│   ├── accuracy_tracker.py      # Prediction accuracy logging
+│   └── comparison.py            # Multi-ticker pipeline runner
 ├── evaluation/
-│   └── metrics.py           # MAE / RMSE computation and comparison table
+│   └── metrics.py               # MAE/RMSE + save_metadata()
 ├── visualization/
-│   └── charts.py            # Matplotlib charts (predictions + features)
-├── output/                  # Generated charts and run metadata (gitignored)
-├── docs/images/             # Sample result images for this README
+│   └── charts.py                # All Matplotlib chart functions
+├── dashboard/
+│   ├── app.py                   # Flask backend
+│   └── templates/
+│       └── index.html           # Dark-themed single-page UI
+├── output/                      # Generated charts + JSON (gitignored)
+├── docs/images/                 # README screenshots
 ├── requirements.txt
 └── README.md
 ```
@@ -115,30 +139,43 @@ pip install -r requirements.txt
 ## 💻 Usage
 
 ```bash
-python main.py --ticker <SYMBOL> [--start YYYY-MM-DD] [--end YYYY-MM-DD] [--mode safe|fast]
+python main.py --ticker <SYMBOL> [options]
 ```
 
 | Argument | Required | Default | Description |
-|:---|:---:|:---:|---|
-| `--ticker` | **Yes** | — | Yahoo Finance ticker (e.g. `AAPL`, `BTC-USD`, `ETH-USD`) |
-| `--start` | No | 5 years ago | Start date for historical data |
-| `--end` | No | Today | End date for historical data |
-| `--mode` | No | `safe` | `safe` = CPU (reproducible) · `fast` = MPS GPU |
+|---|---|---|---|
+| `--ticker` | Single mode only | — | Yahoo Finance ticker (`AAPL`, `BTC-USD`) |
+| `--tickers` | Comparison mode | — | Comma-separated tickers (`AAPL,BTC-USD,ETH-USD`) |
+| `--start` | No | 5 years ago | Start date `YYYY-MM-DD` |
+| `--end` | No | Today | End date `YYYY-MM-DD` |
+| `--interval` | No | `1d` | Granularity: `1m` `5m` `15m` `30m` `1h` `1d` `1wk` `1mo` |
+| `--forecast-days` | No | `30` | Days ahead to forecast |
+| `--invest-report` | No | `False` | Run signals + risk metrics |
+| `--dashboard` | No | `False` | Launch Flask dashboard on port 5050 |
+| `--mode` | No | `safe` | `safe` = CPU / `fast` = MPS GPU |
 
 ### Examples
 
 ```bash
-# 🪙 Bitcoin — 5 years of data, safe mode (default)
-python main.py --ticker BTC-USD --start 2020-01-01 --end 2025-01-01
+# Daily prediction with forecast and investment report
+python main.py --ticker AAPL --start 2020-01-01 --end 2025-01-01 \
+  --forecast-days 30 --invest-report
 
-# 🍎 Apple stock — fast mode (uses MPS GPU on Apple Silicon)
-python main.py --ticker AAPL --start 2020-01-01 --end 2025-01-01 --mode fast
+# Launch the web dashboard after the run
+python main.py --ticker BTC-USD --start 2022-01-01 --end 2025-01-01 \
+  --forecast-days 30 --invest-report --dashboard
 
-# 💎 Ethereum — custom 3-year window
-python main.py --ticker ETH-USD --start 2022-01-01 --end 2025-01-01
+# Intraday 5-minute data (last 60 days max)
+python main.py --ticker AAPL --interval 5m \
+  --start 2025-01-24 --end 2025-03-25 --forecast-days 78
 
-# 📊 S&P 500 ETF
-python main.py --ticker SPY --start 2019-01-01 --end 2024-01-01
+# Multi-ticker comparison
+python main.py --tickers AAPL,BTC-USD,ETH-USD,SPY \
+  --start 2023-01-01 --end 2025-01-01 --forecast-days 30
+
+# Crypto — 1-hour intraday (last 730 days max)
+python main.py --ticker ETH-USD --interval 1h \
+  --start 2023-03-25 --end 2025-03-25 --forecast-days 24
 ```
 
 ---
@@ -150,27 +187,28 @@ python main.py --ticker SPY --start 2019-01-01 --end 2024-01-01
 │                        PIPELINE OVERVIEW                            │
 ├─────────────────────────────────────────────────────────────────────┤
 │                                                                     │
-│   ① Seed Everything ──► ② Fetch OHLCV ──► ③ Feature Engineering    │
-│          │                    │                     │                │
-│     Python/NumPy/        Yahoo Finance         SMA-7, SMA-30,      │
-│     PyTorch seeds        via yfinance          Volatility, RSI      │
-│                                                     │                │
-│   ④ Feature Chart ◄────────────────────────────────┘                │
-│          │                                                           │
-│   ⑤ Sequence Windowing (60-day lookback)                            │
-│          │                                                           │
-│   ⑥ Chronological Train/Test Split (80/20, no shuffle)             │
-│          │                                                           │
-│   ┌──────┴──────┐                                                   │
+│  ① Seed  ──► ② Fetch OHLCV ──► ③ Feature Engineering              │
+│                (interval-aware)    (SMA, Vol, RSI)                  │
+│                     │                    │                          │
+│  ④ Feature Chart ◄──┘                   │                          │
+│                                          ▼                          │
+│  ⑤ Sequence Windowing (60-bar lookback)                             │
+│                                          │                          │
+│  ⑥ Chronological Train/Test Split (80/20)                          │
+│          │                                                          │
+│   ┌──────┴──────┐                                                  │
 │   ▼             ▼                                                   │
 │  LSTM        Linear Reg                                             │
-│  (PyTorch)   (sklearn)                                              │
 │   │             │                                                   │
 │   └──────┬──────┘                                                   │
 │          ▼                                                           │
-│   ⑦ Evaluate (MAE / RMSE)                                          │
-│          │                                                           │
-│   ⑧ Prediction Chart + ⑨ Save Metadata (JSON)                      │
+│  ⑦ Evaluate (MAE / RMSE)                                           │
+│  ⑧ Accuracy Tracker (direction, 1%/5% bands)                       │
+│  ⑨ Forecast (MC Dropout → mean/lower/upper)                        │
+│  ⑩ Signals (RSI + SMA crossover + LSTM trend → composite)         │
+│  ⑪ Risk Metrics (Sharpe, drawdown, volatility, win rate)           │
+│  ⑫ Save Metadata JSON + all charts                                 │
+│  ⑬ Dashboard (optional Flask launch)                               │
 │                                                                     │
 └─────────────────────────────────────────────────────────────────────┘
 ```
@@ -180,15 +218,18 @@ python main.py --ticker SPY --start 2019-01-01 --end 2024-01-01
 | Step | What Happens |
 |:---:|---|
 | **1** | **Seed everything** — pins Python, NumPy, and PyTorch random generators |
-| **2** | **Data ingestion** — downloads daily OHLCV data for the specified ticker and date range |
-| **3** | **Feature engineering** — computes SMA-7, SMA-30, daily volatility, and RSI; drops incomplete rows |
-| **4** | **Feature overview chart** — saves a 3-panel chart (price + SMAs, volatility, RSI) to `output/features.png` |
-| **5** | **Sequence windowing** — creates 60-day lookback windows for both models |
+| **2** | **Data ingestion** — downloads OHLCV data for the specified ticker, date range, and interval |
+| **3** | **Feature engineering** — computes interval-aware SMA-7, SMA-30, daily volatility, and RSI; drops incomplete rows |
+| **4** | **Feature overview chart** — saves a 3-panel chart (price + SMAs, volatility, RSI) |
+| **5** | **Sequence windowing** — creates 60-bar lookback windows for both models |
 | **6** | **Chronological split** — 80% train / 20% test, no shuffling (prevents data leakage) |
 | **7** | **Model training** — trains the LSTM (50 epochs) and fits Linear Regression on the same data |
 | **8** | **Evaluation** — prints a side-by-side MAE and RMSE comparison table |
-| **9** | **Predictions chart** — plots actual vs predicted prices, saved to `output/predictions.png` |
-| **10** | **Save metadata** — writes `output/run_metadata.json` with full run details |
+| **9** | **Accuracy tracker** — logs direction accuracy, within-1%/5% rates, best/worst day |
+| **10** | **Forecast** — autoregressive N-day rollout with Monte Carlo Dropout confidence intervals |
+| **11** | **Investment signals** — RSI + SMA crossover + LSTM trend vote → composite BUY/SELL/HOLD |
+| **12** | **Risk metrics** — Sharpe ratio, max drawdown, annualized volatility, win rate |
+| **13** | **Save metadata** — writes `output/run_metadata.json` with full run details |
 
 ---
 
@@ -221,7 +262,13 @@ MAE            2109.4321      2401.8832
 RMSE           2743.1120      3055.7691
 ────────────────────────────────────────
 
+[forecast] 30-day forecast complete. Mean final price: $103,412.88
+[signals] Composite signal: BUY  (RSI=42.1, SMA crossover=+, LSTM trend=UP)
+[risk] Sharpe: 1.84 | Max Drawdown: -23.4% | Win Rate: 54.2%
 [viz] Saved output/predictions.png
+[viz] Saved output/forecast.png
+[viz] Saved output/signals.png
+[viz] Saved output/accuracy.png
 [meta] Saved run metadata to output/run_metadata.json
 ```
 
@@ -309,6 +356,7 @@ Input (60 × 5) → Flatten (300) → Linear → Price
 | **Machine Learning** | ![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?style=flat-square&logo=scikitlearn&logoColor=white) |
 | **Data** | ![pandas](https://img.shields.io/badge/pandas-150458?style=flat-square&logo=pandas&logoColor=white) ![NumPy](https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white) |
 | **Visualization** | ![Matplotlib](https://img.shields.io/badge/Matplotlib-11557C?style=flat-square&logo=matplotlib&logoColor=white) |
+| **Web Dashboard** | ![Flask](https://img.shields.io/badge/Flask-000000?style=flat-square&logo=flask&logoColor=white) |
 | **Data Source** | ![Yahoo Finance](https://img.shields.io/badge/Yahoo_Finance-6001D2?style=flat-square&logo=yahoo&logoColor=white) |
 
 </div>
@@ -317,13 +365,19 @@ Input (60 × 5) → Flatten (300) → Linear → Price
 
 ## 📁 Output Files
 
-Every run generates three files in the `output/` directory:
+Every run generates files in the `output/` directory:
 
 | File | Description |
-|:---|---|
-| `output/features.png` | 3-panel chart: price + moving averages, volatility, RSI |
-| `output/predictions.png` | LSTM and Linear Regression predictions overlaid on actual prices |
-| `output/run_metadata.json` | Full run record — seed, device, hyperparameters, metrics |
+|---|---|
+| `output/features_{ticker}.png` | SMA, volatility, RSI overview chart |
+| `output/predictions_{ticker}.png` | LSTM vs Linear Regression backtesting |
+| `output/forecast_{ticker}.png` | Future price forecast with confidence band |
+| `output/signals_{ticker}.png` | Price chart with BUY/SELL/HOLD overlay |
+| `output/accuracy_{ticker}.png` | 4-panel accuracy tracker chart |
+| `output/comparison.png` | Multi-ticker Sharpe / drawdown / return chart |
+| `output/run_metadata.json` | Full run record including signals, risk, forecast |
+| `output/accuracy_{ticker}.json` | Per-day prediction accuracy log |
+| `output/comparison_results.json` | Multi-ticker comparison results |
 
 <details>
 <summary><b>📄 Example <code>run_metadata.json</code></b></summary>
@@ -356,11 +410,49 @@ Every run generates three files in the `output/` directory:
   "results": {
     "lstm": { "mae": 76.18, "rmse": 77.88 },
     "linear_regression": { "mae": 2.59, "rmse": 3.28 }
+  },
+  "forecast": {
+    "days": 30,
+    "mean_final_price": 103412.88,
+    "lower_bound": 98201.14,
+    "upper_bound": 108624.62
+  },
+  "signals": {
+    "composite": "BUY",
+    "rsi": 42.1,
+    "sma_crossover": "bullish",
+    "lstm_trend": "UP"
+  },
+  "risk": {
+    "sharpe_ratio": 1.84,
+    "max_drawdown": -0.234,
+    "annualized_volatility": 0.312,
+    "win_rate": 0.542
   }
 }
 ```
 
 </details>
+
+---
+
+## 📋 Changelog
+
+### v0.2.0 (2026-03-25)
+- Added forward-looking forecasting with Monte Carlo Dropout confidence intervals (`--forecast-days`)
+- Added composite BUY/SELL/HOLD investment signals (`--invest-report`)
+- Added portfolio risk metrics: Sharpe ratio, max drawdown, annualized volatility, win rate
+- Added prediction accuracy tracker with direction accuracy, within-1%/5% error rates, and per-day log
+- Added multi-ticker comparison mode (`--tickers`)
+- Added dark-themed Flask web dashboard (`--dashboard`, port 5050)
+- Added intraday data support: 1m, 5m, 15m, 30m, 1h (`--interval`)
+- Extended `run_metadata.json` with forecast, signals, risk, accuracy
+
+### v0.1.0 (2026-03-25)
+- Initial release: LSTM + Linear Regression backtesting pipeline
+- Yahoo Finance data ingestion, SMA/RSI/Volatility features
+- MAE/RMSE evaluation, prediction charts, run metadata JSON
+- Apple Silicon MPS support, reproducible seeding
 
 ---
 

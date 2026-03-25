@@ -49,5 +49,8 @@ Desktop.ini
 *.pt
 *.pth
 
+# Test cache
+.pytest_cache/
+
 # Logs
 *.log
