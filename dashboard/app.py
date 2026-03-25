@@ -27,15 +27,22 @@ def _load_json(path: str) -> dict | list | None:
 
 
 def _load_images() -> list[dict]:
-    """Base64-encode every PNG in the output directory."""
+    """Base64-encode every PNG in the output directory.
+
+    Silently skips individual files that cannot be read so one corrupt
+    or locked image never takes down the whole grid.
+    """
     images: list[dict] = []
     for path in sorted(glob.glob(os.path.join(OUTPUT_DIR, "*.png"))):
-        with open(path, "rb") as f:
-            encoded = base64.b64encode(f.read()).decode("utf-8")
-        images.append({
-            "name": os.path.basename(path),
-            "data": encoded,
-        })
+        try:
+            with open(path, "rb") as f:
+                encoded = base64.b64encode(f.read()).decode("utf-8")
+            images.append({
+                "name": os.path.basename(path),
+                "data": encoded,
+            })
+        except OSError:
+            pass
     return images
 
 
@@ -66,5 +73,5 @@ def api_report():
 def api_compare():
     data = _load_json(os.path.join(OUTPUT_DIR, "comparison_results.json"))
     if data is None:
-        return jsonify({"error": "comparison_results.json not found"}), 404
+        return jsonify([])
     return jsonify(data)

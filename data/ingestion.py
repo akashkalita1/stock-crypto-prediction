@@ -13,6 +13,34 @@ INTRADAY_LIMITS = {
 }
 
 
+def _safe_end_date(end: str) -> str:
+    """Roll *end* back to the most recent trading day with available data.
+
+    yfinance returns empty frames when ``end`` falls on a weekend or is
+    today before the US market close.  This helper adjusts the date so
+    the download always targets a day where data actually exists.
+
+    Rules applied (in order):
+      1. If *end* >= today, cap to today.
+      2. If current UTC hour < 21 (before ~4 PM EST close + 1-hour
+         buffer), step back one calendar day so the last full trading
+         session is included.
+      3. Skip weekends (Sat/Sun) by rolling back to Friday.
+    """
+    end_dt = pd.Timestamp(end).normalize()
+    today = pd.Timestamp.utcnow().normalize().tz_localize(None)
+    now_utc_hour = pd.Timestamp.utcnow().hour
+
+    if end_dt >= today:
+        candidate = today
+        if now_utc_hour < 21:
+            candidate -= pd.Timedelta(days=1)
+        while candidate.dayofweek >= 5:  # 5=Sat, 6=Sun
+            candidate -= pd.Timedelta(days=1)
+        return candidate.strftime("%Y-%m-%d")
+    return end
+
+
 def fetch_ohlcv(ticker: str, start: str, end: str, interval: str = "1d") -> pd.DataFrame:
     """Download OHLCV data from Yahoo Finance at the given *interval*.
 
@@ -30,9 +58,14 @@ def fetch_ohlcv(ticker: str, start: str, end: str, interval: str = "1d") -> pd.D
         ValueError: If the date range exceeds yfinance limits for intraday
             intervals, or if no data is returned.
     """
+    safe_end = _safe_end_date(end)
+    if safe_end != end:
+        print(f"[data] End date adjusted: {end} → {safe_end} "
+              f"(market closed / off-hours)")
+
     if interval in INTRADAY_LIMITS:
         max_days = INTRADAY_LIMITS[interval]
-        requested_days = (pd.Timestamp(end) - pd.Timestamp(start)).days
+        requested_days = (pd.Timestamp(safe_end) - pd.Timestamp(start)).days
         if requested_days > max_days:
             raise ValueError(
                 f"Interval '{interval}' only supports {max_days} days of "
@@ -40,8 +73,8 @@ def fetch_ohlcv(ticker: str, start: str, end: str, interval: str = "1d") -> pd.D
                 f"your date range."
             )
 
-    print(f"[data] Downloading {ticker} from {start} to {end} (interval={interval}) ...")
-    df = yf.download(ticker, start=start, end=end, interval=interval, progress=False)
+    print(f"[data] Downloading {ticker} from {start} to {safe_end} (interval={interval}) ...")
+    df = yf.download(ticker, start=start, end=safe_end, interval=interval, progress=False)
 
     if df.empty:
         raise ValueError(

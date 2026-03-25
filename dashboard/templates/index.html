@@ -144,15 +144,17 @@
         </tr>
       </thead>
       <tbody>
+        {% set lstm = metadata.get('results', {}).get('lstm', {}) %}
+        {% set lr = metadata.get('results', {}).get('linear_regression', {}) %}
         <tr>
           <td>MAE</td>
-          <td>{{ metadata.get('results', {}).get('lstm', {}).get('mae', 'N/A') }}</td>
-          <td>{{ metadata.get('results', {}).get('linear_regression', {}).get('mae', 'N/A') }}</td>
+          <td>{{ '%.4f' % lstm.mae if lstm.get('mae') is not none else 'N/A' }}</td>
+          <td>{{ '%.4f' % lr.mae if lr.get('mae') is not none else 'N/A' }}</td>
         </tr>
         <tr>
           <td>RMSE</td>
-          <td>{{ metadata.get('results', {}).get('lstm', {}).get('rmse', 'N/A') }}</td>
-          <td>{{ metadata.get('results', {}).get('linear_regression', {}).get('rmse', 'N/A') }}</td>
+          <td>{{ '%.4f' % lstm.rmse if lstm.get('rmse') is not none else 'N/A' }}</td>
+          <td>{{ '%.4f' % lr.rmse if lr.get('rmse') is not none else 'N/A' }}</td>
         </tr>
       </tbody>
     </table>
@@ -161,6 +163,7 @@
   <!-- ═══ Risk & Signal Metrics ════════════════════════════════════════ -->
   <div class="card">
     <h2>Risk &amp; Signal Analysis</h2>
+    {% if metadata.get('risk') or metadata.get('signal') %}
     <table>
       <thead>
         <tr><th>Metric</th><th>Value</th></tr>
@@ -205,12 +208,17 @@
         </tr>
       </tbody>
     </table>
+    {% else %}
+    <p style="color:#888; font-size:0.9rem;">
+      Not available. Re-run the pipeline with <code style="color:#00ff88;">--invest-report</code> to generate risk and signal analysis.
+    </p>
+    {% endif %}
   </div>
 
   <!-- ═══ Charts Grid ══════════════════════════════════════════════════ -->
-  {% if images %}
   <div class="card">
     <h2>Charts</h2>
+    {% if images %}
     <div class="charts-grid">
       {% for img in images %}
       <div>
@@ -219,8 +227,10 @@
       </div>
       {% endfor %}
     </div>
+    {% else %}
+    <p style="color:#888; font-size:0.9rem;">No charts generated yet. Run the pipeline first to produce output.</p>
+    {% endif %}
   </div>
-  {% endif %}
 
   <!-- ═══ Forecast Chart (Chart.js) ════════════════════════════════════ -->
   {% if metadata.get('forecast') %}
