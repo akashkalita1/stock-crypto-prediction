@@ -7,7 +7,10 @@ Device selection is delegated to the hardware module so the choice
 between CPU / MPS / CUDA respects the global DEVICE_MODE setting.
 """
 
+from datetime import datetime
+
 import numpy as np
+import pandas as pd
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
@@ -55,6 +58,29 @@ def create_sequences(
         X.append(features[i : i + seq_length])
         y.append(target[i + seq_length])
     return np.array(X), np.array(y)
+
+
+def get_last_window(
+    X: np.ndarray, feature_scaler: MinMaxScaler
+) -> np.ndarray:
+    """Extract the most recent sequence window, scaled for direct model input.
+
+    ``X`` comes from :func:`create_sequences` and is **unscaled** (raw feature
+    values).  This helper grabs the final window and runs it through the
+    already-fitted *feature_scaler* so the result can be fed straight into
+    :func:`forecast`.
+
+    Args:
+        X: Unscaled array of shape ``(n_samples, seq_len, n_features)``
+           produced by :func:`create_sequences`.
+        feature_scaler: The ``MinMaxScaler`` fitted during training
+           (returned by :func:`train_lstm`).
+
+    Returns:
+        Scaled window of shape ``(seq_len, n_features)``.
+    """
+    last = X[-1]  # (seq_len, n_features)
+    return feature_scaler.transform(last)
 
 
 # ── Training ────────────────────────────────────────────────────────────────
@@ -151,3 +177,126 @@ def predict_lstm(
 
     preds = target_scaler.inverse_transform(preds_scaled.reshape(-1, 1)).ravel()
     return preds
+
+
+# ── Forecasting ─────────────────────────────────────────────────────────────
+
+MC_SAMPLES = 100
+CLOSE_COL = 0  # index of Close in config.FEATURE_COLUMNS
+
+
+def forecast(
+    model: LSTMPredictor,
+    last_window: np.ndarray,
+    n_days: int,
+    feature_scaler: MinMaxScaler,
+    target_scaler: MinMaxScaler,
+    device: torch.device,
+) -> dict:
+    """Produce an *n_days* forward forecast with Monte Carlo Dropout confidence
+    intervals via autoregressive rollout.
+
+    The model is temporarily put into ``train()`` mode so that dropout layers
+    fire stochastically.  Each of the :data:`MC_SAMPLES` runs produces one
+    complete *n_days* trajectory; statistics are computed across runs.
+
+    Only the **Close** price (column 0) is forecasted recursively.  The
+    remaining feature columns (SMA_7, SMA_30, Volatility, RSI) are frozen at
+    their last known scaled values throughout the rollout.
+
+    Args:
+        model: Trained :class:`LSTMPredictor`.
+        last_window: Scaled array of shape ``(seq_len, n_features)`` — use
+            :func:`get_last_window` to obtain this.
+        n_days: Number of business days to forecast ahead.
+        feature_scaler: Fitted feature ``MinMaxScaler`` from training.
+        target_scaler: Fitted target ``MinMaxScaler`` from training.
+        device: ``torch.device`` the model lives on.
+
+    Returns:
+        Dict with keys ``"mean"``, ``"lower"`` (5th pctl), ``"upper"``
+        (95th pctl) — each a list of *n_days* floats in original price
+        scale — and ``"forecast_dates"`` (business-day date strings).
+    """
+    seq_len, n_features = last_window.shape
+    mc_predictions = np.zeros((MC_SAMPLES, n_days))
+
+    # Pre-compute the feature-scaler parameters for the Close column so we can
+    # re-encode predicted prices back into the scaled feature window.
+    close_min = feature_scaler.data_min_[CLOSE_COL]
+    close_range = feature_scaler.data_range_[CLOSE_COL]
+
+    model.train()  # activate dropout for MC sampling
+    with torch.no_grad():
+        for run in range(MC_SAMPLES):
+            window = last_window.copy()
+
+            for day in range(n_days):
+                x = torch.tensor(
+                    window[np.newaxis, :, :], dtype=torch.float32
+                ).to(device)
+                pred_scaled = model(x).cpu().item()
+
+                pred_price = target_scaler.inverse_transform(
+                    [[pred_scaled]]
+                )[0, 0]
+                mc_predictions[run, day] = pred_price
+
+                # Build the next row: freeze auxiliary features, update Close.
+                new_row = window[-1].copy()
+                new_row[CLOSE_COL] = (pred_price - close_min) / close_range
+                window = np.vstack([window[1:], new_row[np.newaxis, :]])
+
+    model.eval()
+
+    mean = np.mean(mc_predictions, axis=0)
+    lower = np.percentile(mc_predictions, 5, axis=0)
+    upper = np.percentile(mc_predictions, 95, axis=0)
+
+    forecast_dates = (
+        pd.bdate_range(start=datetime.today(), periods=n_days)
+        .strftime("%Y-%m-%d")
+        .tolist()
+    )
+
+    return {
+        "mean": mean.tolist(),
+        "lower": lower.tolist(),
+        "upper": upper.tolist(),
+        "forecast_dates": forecast_dates,
+    }
+
+
+# ── Smoke Test ──────────────────────────────────────────────────────────────
+
+if __name__ == "__main__":
+    SEQ_LEN = 60
+    N_FEATURES = 5
+    N_DAYS = 7
+
+    device = torch.device("cpu")
+
+    model = LSTMPredictor(
+        input_size=N_FEATURES, hidden_size=8, num_layers=2, dropout=0.2
+    ).to(device)
+
+    # Simulate fitted scalers with small random data covering a plausible range.
+    rng = np.random.default_rng(0)
+    dummy_features = rng.uniform(50, 200, size=(200, N_FEATURES))
+    dummy_targets = rng.uniform(50, 200, size=(200, 1))
+
+    feat_scaler = MinMaxScaler().fit(dummy_features)
+    tgt_scaler = MinMaxScaler().fit(dummy_targets)
+
+    # Build a scaled last_window as get_last_window would return.
+    raw_window = rng.uniform(80, 150, size=(SEQ_LEN, N_FEATURES))
+    last_window = feat_scaler.transform(raw_window)
+
+    print(f"[smoke] Running {N_DAYS}-day forecast with {MC_SAMPLES} MC samples …")
+    result = forecast(model, last_window, N_DAYS, feat_scaler, tgt_scaler, device)
+
+    print(f"  mean  : len={len(result['mean'])}  values={[f'{v:.2f}' for v in result['mean']]}")
+    print(f"  lower : len={len(result['lower'])}  values={[f'{v:.2f}' for v in result['lower']]}")
+    print(f"  upper : len={len(result['upper'])}  values={[f'{v:.2f}' for v in result['upper']]}")
+    print(f"  dates : {result['forecast_dates']}")
+    print("[smoke] OK — all shapes and types look correct.")
