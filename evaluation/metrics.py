@@ -43,6 +43,7 @@ def save_metadata(
     forecast_dict: dict | None = None,
     signals_dict: dict | None = None,
     risk_dict: dict | None = None,
+    accuracy_dict: dict | None = None,
 ) -> None:
     """Persist run metadata as JSON, optionally enriched with analysis results.
 
@@ -60,6 +61,8 @@ def save_metadata(
         Output of :func:`analysis.signals.compute_signals`.
     risk_dict : dict or None
         Output of :func:`analysis.risk.compute_risk_metrics`.
+    accuracy_dict : dict or None
+        Output of :func:`analysis.accuracy_tracker.compute_accuracy_summary`.
     """
     metadata = dict(base_metadata)
 
@@ -101,6 +104,9 @@ def save_metadata(
 
     if risk_dict is not None:
         metadata["risk"] = risk_dict
+
+    if accuracy_dict is not None:
+        metadata["accuracy"] = accuracy_dict
 
     os.makedirs(output_dir, exist_ok=True)
     path = os.path.join(output_dir, "run_metadata.json")

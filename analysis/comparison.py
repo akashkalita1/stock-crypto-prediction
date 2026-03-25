@@ -16,6 +16,7 @@ from models.baseline import train_linear_regression, predict_linear_regression
 from evaluation.metrics import compute_metrics
 from analysis.signals import compute_signals
 from analysis.risk import compute_risk_metrics
+from analysis.accuracy_tracker import build_accuracy_log, compute_accuracy_summary
 
 
 def run_comparison(
@@ -100,6 +101,17 @@ def run_comparison(
             lstm_metrics = compute_metrics(y_test, lstm_preds)
             lr_metrics = compute_metrics(y_test, lr_preds)
 
+            # 6b. Accuracy tracking
+            accuracy_summary = None
+            try:
+                accuracy_log = build_accuracy_log(
+                    df.index[-len(y_test):], y_test, lstm_preds, ticker,
+                )
+                accuracy_summary = compute_accuracy_summary(accuracy_log)
+            except Exception:
+                print(f"[compare] {ticker} accuracy tracking failed — skipping.")
+                traceback.print_exc()
+
             # 7. Forecast
             last_window = get_last_window(X, lstm_feat_scaler)
             forecast_dict = forecast(
@@ -120,7 +132,7 @@ def run_comparison(
             forecast_end = forecast_dict["mean"][-1]
             forecast_return_pct = (forecast_end - current_close) / current_close * 100
 
-            results.append({
+            result = {
                 "ticker": ticker,
                 "lstm_metrics": lstm_metrics,
                 "lr_metrics": lr_metrics,
@@ -130,7 +142,10 @@ def run_comparison(
                 "sharpe": risk_dict["sharpe"],
                 "max_drawdown": risk_dict["max_drawdown"],
                 "forecast_return_pct": round(float(forecast_return_pct), 4),
-            })
+            }
+            if accuracy_summary is not None:
+                result["accuracy"] = accuracy_summary
+            results.append(result)
 
             print(f"[compare] {ticker} completed successfully.")
 

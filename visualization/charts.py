@@ -205,6 +205,71 @@ def plot_signals(
     print(f"[viz] Saved {path}")
 
 
+def plot_accuracy(
+    accuracy_log: pd.DataFrame,
+    accuracy_summary: dict,
+    ticker: str,
+    output_dir: str,
+) -> None:
+    """Two-panel accuracy chart: price overlay and daily percentage error.
+
+    Panel 1: Actual vs LSTM predicted close prices.
+    Panel 2: Daily percentage error bars with +/-1 % and +/-5 % bands.
+
+    Parameters
+    ----------
+    accuracy_log : pd.DataFrame
+        Output of :func:`analysis.accuracy_tracker.build_accuracy_log`.
+    accuracy_summary : dict
+        Output of :func:`analysis.accuracy_tracker.compute_accuracy_summary`.
+    ticker : str
+        Ticker symbol used in chart title and filename.
+    output_dir : str
+        Directory where the PNG is saved.
+    """
+    dates = pd.to_datetime(accuracy_log["date"])
+    actual = accuracy_log["actual"].values
+    predicted = accuracy_log["predicted"].values
+    pct_error = accuracy_log["pct_error"].values
+
+    fig, axes = plt.subplots(2, 1, figsize=(14, 9), sharex=True)
+
+    # Panel 1 — Actual vs Predicted
+    ax1 = axes[0]
+    ax1.plot(dates, actual, label="Actual", color="#1f77b4", linewidth=1.4)
+    ax1.plot(dates, predicted, label="LSTM Predicted", color="#ff7f0e",
+             linewidth=1.2, alpha=0.85)
+    ax1.set_ylabel("Price (USD)")
+    ax1.set_title(
+        f"{ticker} — Accuracy Overview  "
+        f"(Dir: {accuracy_summary['direction_accuracy']:.1f}%  |  "
+        f"Mean Err: {accuracy_summary['mean_pct_error']:.2f}%)",
+        fontsize=13,
+    )
+    ax1.legend(loc="best")
+    ax1.grid(True, alpha=0.3)
+
+    # Panel 2 — Daily % Error with threshold bands
+    ax2 = axes[1]
+    bar_colors = ["#2ca02c" if e <= 1.0 else "#ff7f0e" if e <= 5.0 else "#d62728"
+                  for e in pct_error]
+    ax2.bar(dates, pct_error, color=bar_colors, width=1.0, alpha=0.8)
+    ax2.axhline(1.0, color="green", linestyle="--", linewidth=0.8, label="1 % threshold")
+    ax2.axhline(5.0, color="red", linestyle="--", linewidth=0.8, label="5 % threshold")
+    ax2.set_ylabel("Absolute % Error")
+    ax2.set_xlabel("Date")
+    ax2.set_title("Daily Prediction Error", fontsize=13)
+    ax2.legend(loc="best")
+    ax2.grid(True, axis="y", alpha=0.3)
+
+    fig.autofmt_xdate()
+    plt.tight_layout()
+    path = os.path.join(output_dir, f"accuracy_{ticker}.png")
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    print(f"[viz] Saved {path}")
+
+
 def plot_comparison(comparison_results: list[dict], output_dir: str) -> None:
     """Three-panel bar chart comparing tickers by Sharpe, drawdown, and return.
 
