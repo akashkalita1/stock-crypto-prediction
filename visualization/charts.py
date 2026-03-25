@@ -4,8 +4,12 @@ Generates publication-quality Matplotlib charts for backtesting results
 and feature exploration.
 """
 
+import os
+
 import numpy as np
 import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 
@@ -87,3 +91,159 @@ def plot_feature_overview(df: pd.DataFrame, ticker: str) -> None:
     fig.savefig("output/features.png", dpi=150)
     print("[viz] Saved output/features.png")
     plt.show()
+
+
+# ── Forecast / Signals / Comparison Charts ───────────────────────────────────
+
+
+def plot_forecast(
+    df: pd.DataFrame,
+    forecast_dict: dict,
+    ticker: str,
+    output_dir: str,
+) -> None:
+    """Plot historical Close price with a forward-looking forecast band.
+
+    Parameters
+    ----------
+    df : DataFrame
+        Historical OHLCV data with a DatetimeIndex and a ``Close`` column.
+    forecast_dict : dict
+        Output of :func:`models.lstm_model.forecast` — keys ``mean``,
+        ``lower``, ``upper``, ``forecast_dates``.
+    ticker : str
+        Ticker symbol used for the chart title and filename.
+    output_dir : str
+        Directory where the PNG is saved.
+    """
+    mean = forecast_dict["mean"]
+    lower = forecast_dict["lower"]
+    upper = forecast_dict["upper"]
+    forecast_dates = pd.to_datetime(forecast_dict["forecast_dates"])
+    n = len(mean)
+
+    fig, ax = plt.subplots(figsize=(14, 6))
+
+    ax.plot(df.index, df["Close"], label="Historical Close", color="#1f77b4", linewidth=1.4)
+    ax.plot(forecast_dates, mean, label="Forecast Mean", color="#ff7f0e",
+            linewidth=1.4, linestyle="--")
+    ax.fill_between(forecast_dates, lower, upper, color="orange", alpha=0.3,
+                    label="90 % Confidence Band")
+
+    ax.set_title(f"{ticker} — Price Forecast ({n} days)", fontsize=14)
+    ax.set_xlabel("Date")
+    ax.set_ylabel("Price (USD)")
+    ax.legend(loc="best")
+    ax.grid(True, alpha=0.3)
+    fig.autofmt_xdate()
+
+    plt.tight_layout()
+    path = os.path.join(output_dir, f"forecast_{ticker}.png")
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    print(f"[viz] Saved {path}")
+
+
+def plot_signals(
+    df: pd.DataFrame,
+    signals_dict: dict,
+    ticker: str,
+    output_dir: str,
+) -> None:
+    """Plot Close price with a BUY/SELL marker and a signal summary text box.
+
+    Parameters
+    ----------
+    df : DataFrame
+        Historical OHLCV data with a DatetimeIndex and a ``Close`` column.
+    signals_dict : dict
+        Output of :func:`analysis.signals.compute_signals` — keys ``signal``,
+        ``confidence``, ``reasons``.
+    ticker : str
+        Ticker symbol used for the chart title and filename.
+    output_dir : str
+        Directory where the PNG is saved.
+    """
+    fig, ax = plt.subplots(figsize=(14, 6))
+
+    ax.plot(df.index, df["Close"], label="Close", color="#1f77b4", linewidth=1.4)
+
+    last_date = df.index[-1]
+    last_price = df["Close"].iloc[-1]
+    signal = signals_dict["signal"]
+
+    if signal == "BUY":
+        ax.scatter(last_date, last_price, marker="^", color="green", s=160,
+                   zorder=5, label="BUY signal")
+    elif signal == "SELL":
+        ax.scatter(last_date, last_price, marker="v", color="red", s=160,
+                   zorder=5, label="SELL signal")
+
+    reasons_text = "\n".join(f"• {r}" for r in signals_dict["reasons"])
+    box_text = (
+        f"Signal: {signal}\n"
+        f"Confidence: {signals_dict['confidence']:.0%}\n"
+        f"{reasons_text}"
+    )
+    ax.text(
+        0.02, 0.98, box_text,
+        transform=ax.transAxes, fontsize=9, verticalalignment="top",
+        bbox=dict(boxstyle="round,pad=0.5", facecolor="wheat", alpha=0.8),
+    )
+
+    ax.set_title(f"{ticker} — Trading Signal", fontsize=14)
+    ax.set_xlabel("Date")
+    ax.set_ylabel("Price (USD)")
+    ax.legend(loc="best")
+    ax.grid(True, alpha=0.3)
+    fig.autofmt_xdate()
+
+    plt.tight_layout()
+    path = os.path.join(output_dir, f"signals_{ticker}.png")
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    print(f"[viz] Saved {path}")
+
+
+def plot_comparison(comparison_results: list[dict], output_dir: str) -> None:
+    """Three-panel bar chart comparing tickers by Sharpe, drawdown, and return.
+
+    Parameters
+    ----------
+    comparison_results : list[dict]
+        One dict per ticker with keys ``ticker``, ``sharpe``,
+        ``max_drawdown``, ``forecast_return_pct``.
+    output_dir : str
+        Directory where the PNG is saved.
+    """
+    tickers = [r["ticker"] for r in comparison_results]
+    sharpes = [r["sharpe"] for r in comparison_results]
+    drawdowns = [r["max_drawdown"] for r in comparison_results]
+    returns = [r["forecast_return_pct"] for r in comparison_results]
+
+    fig, axes = plt.subplots(1, 3, figsize=(18, 6))
+
+    # Panel 1 — Sharpe Ratio
+    axes[0].bar(tickers, sharpes, color="#1f77b4")
+    axes[0].set_title("Sharpe Ratio", fontsize=13)
+    axes[0].set_ylabel("Sharpe")
+    axes[0].grid(True, axis="y", alpha=0.3)
+
+    # Panel 2 — Max Drawdown (already negative)
+    axes[1].bar(tickers, drawdowns, color="#d62728")
+    axes[1].set_title("Max Drawdown", fontsize=13)
+    axes[1].set_ylabel("Drawdown")
+    axes[1].grid(True, axis="y", alpha=0.3)
+
+    # Panel 3 — Forecasted Return %  (green if >= 0, red if < 0)
+    bar_colors = ["#2ca02c" if r >= 0 else "#d62728" for r in returns]
+    axes[2].bar(tickers, returns, color=bar_colors)
+    axes[2].set_title("Forecasted Return %", fontsize=13)
+    axes[2].set_ylabel("Return (%)")
+    axes[2].grid(True, axis="y", alpha=0.3)
+
+    plt.tight_layout()
+    path = os.path.join(output_dir, "comparison.png")
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    print(f"[viz] Saved {path}")
