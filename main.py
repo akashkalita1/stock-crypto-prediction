@@ -47,6 +47,7 @@ from analysis.accuracy_tracker import (
     compute_accuracy_summary,
     save_accuracy_log,
 )
+from analysis.accuracy_report import generate_accuracy_report
 from analysis.signals import compute_signals
 from analysis.risk import compute_risk_metrics
 from analysis.comparison import run_comparison
@@ -226,6 +227,13 @@ def main() -> None:
             accuracy_summary = compute_accuracy_summary(accuracy_log)
             plot_accuracy(accuracy_log, accuracy_summary, args.ticker, "output")
             save_accuracy_log(accuracy_log, accuracy_summary, args.ticker, "output")
+            generate_accuracy_report(
+                log_path=f"output/accuracy_log_{args.ticker}.csv",
+                summary=accuracy_summary,
+                ticker=args.ticker,
+                output_dir="output",
+            )
+            print(f"[accuracy] Report saved to output/accuracy_report_{args.ticker}.html")
 
             print()
             print("─" * 44)

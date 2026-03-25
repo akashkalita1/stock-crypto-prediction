@@ -9,7 +9,7 @@ import glob
 import json
 import os
 
-from flask import Flask, jsonify, render_template
+from flask import Flask, jsonify, render_template, send_file
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 OUTPUT_DIR = os.path.join(ROOT_DIR, "output")
@@ -58,7 +58,23 @@ def index():
         metadata = {}
 
     images = _load_images()
-    return render_template("index.html", metadata=metadata, images=images)
+
+    report_tickers = [
+        f.replace("accuracy_report_", "").replace(".html", "")
+        for f in os.listdir(OUTPUT_DIR)
+        if f.startswith("accuracy_report_") and f.endswith(".html")
+    ] if os.path.exists(OUTPUT_DIR) else []
+
+    return render_template("index.html", metadata=metadata, images=images,
+                           report_tickers=report_tickers)
+
+
+@app.route("/accuracy/<ticker>")
+def accuracy_report(ticker):
+    report_path = os.path.join(OUTPUT_DIR, f"accuracy_report_{ticker}.html")
+    if not os.path.exists(report_path):
+        return f"Accuracy report for {ticker} not found.", 404
+    return send_file(report_path)
 
 
 @app.route("/api/report")

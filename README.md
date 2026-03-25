@@ -91,6 +91,7 @@ stock-crypto-prediction/
 │   ├── signals.py               # BUY/SELL/HOLD composite signal
 │   ├── risk.py                  # Sharpe, drawdown, volatility, win rate
 │   ├── accuracy_tracker.py      # Prediction accuracy logging
+│   ├── accuracy_report.py       # Interactive HTML accuracy report
 │   └── comparison.py            # Multi-ticker pipeline runner
 ├── evaluation/
 │   └── metrics.py               # MAE/RMSE + save_metadata()
@@ -378,6 +379,7 @@ Every run generates files in the `output/` directory:
 | `output/run_metadata.json` | Full run record including signals, risk, forecast |
 | `output/accuracy_{ticker}.json` | Per-day prediction accuracy log |
 | `output/comparison_results.json` | Multi-ticker comparison results |
+| `output/accuracy_report_{ticker}.html` | Interactive HTML accuracy report |
 
 <details>
 <summary><b>📄 Example <code>run_metadata.json</code></b></summary>
@@ -433,6 +435,67 @@ Every run generates files in the `output/` directory:
 ```
 
 </details>
+
+---
+
+## 🎯 Accuracy Tracker
+
+Every run automatically logs prediction accuracy and generates
+an interactive HTML report viewable in any browser.
+
+### What it tracks
+
+| Metric | Description |
+|---|---|
+| Direction Accuracy | % of days the model predicted UP/DOWN correctly |
+| Within 1% | % of predictions within 1% of the actual price |
+| Within 5% | % of predictions within 5% of the actual price |
+| Mean % Error | Average prediction error as a percentage |
+| Best Day | Date with the lowest absolute prediction error |
+| Worst Day | Date with the highest absolute prediction error |
+
+### Output files
+
+| File | Description |
+|---|---|
+| output/accuracy_log_{ticker}.csv | Full per-day prediction log |
+| output/accuracy_summary_{ticker}.json | Summary stats as JSON |
+| output/accuracy_{ticker}.png | 2-panel Matplotlib chart |
+| output/accuracy_report_{ticker}.html | Interactive HTML report |
+
+### Interactive HTML report
+
+The self-contained HTML report (no server needed, opens in any
+browser) includes:
+- Summary stat tiles color-coded by performance threshold
+- Chart.js actual vs predicted price line chart
+- Chart.js daily % error bar chart with ±1% and ±5% bands
+- Full scrollable sortable log table with green/red row
+  coloring per correct/incorrect direction prediction
+
+Open directly:
+```
+open output/accuracy_report_AAPL.html
+```
+
+Or via the dashboard at localhost:5050 under Accuracy Reports.
+
+### Sample terminal output
+
+```
+────────────────────────────────────────────
+Accuracy Metric                       Value
+────────────────────────────────────────────
+Direction Accuracy                   54.32%
+Within 1%                             8.91%
+Within 5%                            41.23%
+Mean % Error                          3.21%
+Best Day                         2024-03-14
+Worst Day                        2023-10-26
+────────────────────────────────────────────
+```
+
+![Accuracy Tracker](docs/images/accuracy.png)
 
 ---
 

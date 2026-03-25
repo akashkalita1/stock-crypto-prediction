@@ -160,6 +160,19 @@
     </table>
   </div>
 
+  <!-- ═══ Accuracy Reports ══════════════════════════════════════════════ -->
+  {% if report_tickers %}
+  <div class="card">
+    <h2>🎯 Accuracy Reports</h2>
+    {% for t in report_tickers %}
+      <a href="/accuracy/{{ t }}"
+         style="color:#00ff88; margin-right:16px;">
+        📄 {{ t }} Accuracy Report
+      </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   <!-- ═══ Risk & Signal Metrics ════════════════════════════════════════ -->
   <div class="card">
     <h2>Risk &amp; Signal Analysis</h2>

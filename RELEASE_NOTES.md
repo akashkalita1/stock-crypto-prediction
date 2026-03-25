@@ -21,6 +21,11 @@
 - **Intraday Support** — 1m, 5m, 15m, 30m, 1h data via `--interval`
   with automatic yfinance history limit enforcement and
   interval-aware feature engineering windows
+- **Interactive HTML Accuracy Report** — Self-contained HTML report
+  with Chart.js visualizations and sortable log table
+  (`output/accuracy_report_{ticker}.html`)
+- **Accuracy Report Dashboard Route** — Accuracy reports accessible
+  via the Flask dashboard at `/accuracy/<ticker>`
 
 ### Bug Fixes & Improvements
 - Interval-aware SMA/RSI/Volatility windows (no longer hardcoded)
@@ -29,6 +34,11 @@
 - Graceful metadata fallbacks in dashboard template
 - Forecast dates use business-day calendar (daily) or
   clock-time bars (intraday)
+- Accuracy tracker wired into single-ticker and comparison
+  pipeline (was missing from main.py)
+- Dashboard date range auto-adjusts for off-hours and weekends
+- Dashboard launches with existing output files even if the
+  pipeline errors
 
 ### Breaking Changes
 - None — all v0.1.0 CLI commands work identically

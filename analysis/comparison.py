@@ -16,7 +16,8 @@ from models.baseline import train_linear_regression, predict_linear_regression
 from evaluation.metrics import compute_metrics
 from analysis.signals import compute_signals
 from analysis.risk import compute_risk_metrics
-from analysis.accuracy_tracker import build_accuracy_log, compute_accuracy_summary
+from analysis.accuracy_tracker import build_accuracy_log, compute_accuracy_summary, save_accuracy_log
+from analysis.accuracy_report import generate_accuracy_report
 
 
 def run_comparison(
@@ -108,6 +109,13 @@ def run_comparison(
                     df.index[-len(y_test):], y_test, lstm_preds, ticker,
                 )
                 accuracy_summary = compute_accuracy_summary(accuracy_log)
+                save_accuracy_log(accuracy_log, accuracy_summary, ticker, "output")
+                generate_accuracy_report(
+                    log_path=f"output/accuracy_log_{ticker}.csv",
+                    summary=accuracy_summary,
+                    ticker=ticker,
+                    output_dir="output",
+                )
             except Exception:
                 print(f"[compare] {ticker} accuracy tracking failed — skipping.")
                 traceback.print_exc()
