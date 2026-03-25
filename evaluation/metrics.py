@@ -82,6 +82,10 @@ def save_metadata(
 
         metadata["forecast"] = {
             "days": n,
+            "mean": mean,
+            "lower": lower,
+            "upper": upper,
+            "forecast_dates": forecast_dict.get("forecast_dates", []),
             "short_horizon": {
                 "1d_mean": one_d_mean,
                 "7d_mean": seven_d_mean,
@@ -101,5 +105,8 @@ def save_metadata(
     os.makedirs(output_dir, exist_ok=True)
     path = os.path.join(output_dir, "run_metadata.json")
     with open(path, "w") as f:
-        json.dump(metadata, f, indent=2)
+        json.dump(
+            metadata, f, indent=2,
+            default=lambda x: float(x) if hasattr(x, "__float__") else str(x),
+        )
     print(f"[meta] Saved run metadata to {path}")

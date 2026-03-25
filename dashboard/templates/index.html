@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ metadata.get('ticker', 'N/A') }} — Prediction Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0f0f0f;
+      color: #e0e0e0;
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+      line-height: 1.6;
+      padding: 2rem;
+    }
+
+    a { color: #00ff88; }
+
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    .header {
+      border-bottom: 2px solid #00ff88;
+      padding-bottom: 1rem;
+      margin-bottom: 2rem;
+    }
+    .header h1 {
+      font-size: 2rem;
+      color: #00ff88;
+      letter-spacing: 0.04em;
+    }
+    .header .timestamp {
+      font-size: 0.85rem;
+      color: #888;
+      margin-top: 0.25rem;
+    }
+
+    /* ── Cards ──────────────────────────────────────────────── */
+    .card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-left: 3px solid #00ff88;
+      border-radius: 6px;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    .card h2 {
+      color: #00ff88;
+      font-size: 1.1rem;
+      margin-bottom: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* ── Metrics Table ─────────────────────────────────────── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.6rem 1rem;
+      border-bottom: 1px solid #2a2a2a;
+    }
+    th {
+      color: #00ff88;
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    td { font-size: 0.9rem; }
+
+    /* ── Signal Badge ──────────────────────────────────────── */
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.75rem;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      letter-spacing: 0.04em;
+    }
+    .badge-buy  { background: #00ff8833; color: #00ff88; border: 1px solid #00ff88; }
+    .badge-sell { background: #ff444433; color: #ff4444; border: 1px solid #ff4444; }
+    .badge-hold { background: #ffaa0033; color: #ffaa00; border: 1px solid #ffaa00; }
+    .badge-na   { background: #44444433; color: #888;    border: 1px solid #555;    }
+
+    /* ── Charts Grid ───────────────────────────────────────── */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+    .charts-grid img {
+      width: 100%;
+      border-radius: 6px;
+      border: 1px solid #2a2a2a;
+    }
+    .chart-label {
+      font-size: 0.75rem;
+      color: #888;
+      margin-top: 0.4rem;
+      text-align: center;
+    }
+
+    /* ── Forecast Canvas ───────────────────────────────────── */
+    .forecast-canvas-wrapper {
+      position: relative;
+      width: 100%;
+      max-height: 420px;
+    }
+
+    @media (max-width: 800px) {
+      .charts-grid { grid-template-columns: 1fr; }
+      body { padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ═══ Header ═══════════════════════════════════════════════════════ -->
+  <div class="header">
+    <h1>{{ metadata.get('ticker', 'N/A') }}</h1>
+    <div class="timestamp">
+      Run: {{ metadata.get('timestamp', 'N/A') }}
+      &nbsp;|&nbsp;
+      Range: {{ metadata.get('date_range', {}).get('start', '?') }}
+      to {{ metadata.get('date_range', {}).get('end', '?') }}
+    </div>
+  </div>
+
+  <!-- ═══ Metrics Table ════════════════════════════════════════════════ -->
+  <div class="card">
+    <h2>Performance Metrics</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>LSTM</th>
+          <th>Linear Regression</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>MAE</td>
+          <td>{{ metadata.get('results', {}).get('lstm', {}).get('mae', 'N/A') }}</td>
+          <td>{{ metadata.get('results', {}).get('linear_regression', {}).get('mae', 'N/A') }}</td>
+        </tr>
+        <tr>
+          <td>RMSE</td>
+          <td>{{ metadata.get('results', {}).get('lstm', {}).get('rmse', 'N/A') }}</td>
+          <td>{{ metadata.get('results', {}).get('linear_regression', {}).get('rmse', 'N/A') }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ═══ Risk & Signal Metrics ════════════════════════════════════════ -->
+  <div class="card">
+    <h2>Risk &amp; Signal Analysis</h2>
+    <table>
+      <thead>
+        <tr><th>Metric</th><th>Value</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Sharpe Ratio</td>
+          <td>{{ metadata.get('risk', {}).get('sharpe', 'N/A') }}</td>
+        </tr>
+        <tr>
+          <td>Max Drawdown</td>
+          <td>{{ metadata.get('risk', {}).get('max_drawdown', 'N/A') }}</td>
+        </tr>
+        <tr>
+          <td>Annualized Volatility</td>
+          <td>{{ metadata.get('risk', {}).get('annualized_volatility', 'N/A') }}</td>
+        </tr>
+        <tr>
+          <td>Win Rate</td>
+          <td>{{ metadata.get('risk', {}).get('win_rate', 'N/A') }}{% if metadata.get('risk', {}).get('win_rate') is not none %}%{% endif %}</td>
+        </tr>
+        <tr>
+          <td>Composite Signal</td>
+          <td>
+            {% set sig = metadata.get('signal', {}).get('signal', '') %}
+            {% if sig == 'BUY' %}
+              <span class="badge badge-buy">BUY</span>
+            {% elif sig == 'SELL' %}
+              <span class="badge badge-sell">SELL</span>
+            {% elif sig == 'HOLD' %}
+              <span class="badge badge-hold">HOLD</span>
+            {% else %}
+              <span class="badge badge-na">N/A</span>
+            {% endif %}
+            {% set conf = metadata.get('signal', {}).get('confidence', '') %}
+            {% if conf != '' %}
+              <span style="color:#888; margin-left:0.5rem; font-size:0.85rem;">
+                ({{ (conf * 100) | round }}% confidence)
+              </span>
+            {% endif %}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ═══ Charts Grid ══════════════════════════════════════════════════ -->
+  {% if images %}
+  <div class="card">
+    <h2>Charts</h2>
+    <div class="charts-grid">
+      {% for img in images %}
+      <div>
+        <img src="data:image/png;base64,{{ img.data }}" alt="{{ img.name }}">
+        <div class="chart-label">{{ img.name }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- ═══ Forecast Chart (Chart.js) ════════════════════════════════════ -->
+  {% if metadata.get('forecast') %}
+  <div class="card">
+    <h2>LSTM Forecast ({{ metadata.get('forecast', {}).get('days', 'N/A') }} days)</h2>
+    <div class="forecast-canvas-wrapper">
+      <canvas id="forecastChart"></canvas>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+
+<!-- ═══ Chart.js Script ══════════════════════════════════════════════ -->
+<script>
+  const metadata = {{ metadata | tojson }};
+
+  const forecast = metadata.forecast || null;
+  if (forecast && forecast.mean) {
+    const labels = forecast.forecast_dates || forecast.mean.map((_, i) => 'Day ' + (i + 1));
+    const meanData  = forecast.mean;
+    const upperData = forecast.upper || [];
+    const lowerData = forecast.lower || [];
+
+    const ctx = document.getElementById('forecastChart').getContext('2d');
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'Upper (95th pctl)',
+            data: upperData,
+            borderColor: 'rgba(255, 165, 0, 0.4)',
+            borderWidth: 1,
+            pointRadius: 0,
+            fill: false,
+            order: 2
+          },
+          {
+            label: 'Lower (5th pctl)',
+            data: lowerData,
+            borderColor: 'rgba(255, 165, 0, 0.4)',
+            borderWidth: 1,
+            pointRadius: 0,
+            fill: '-1',
+            backgroundColor: 'rgba(255, 165, 0, 0.2)',
+            order: 3
+          },
+          {
+            label: 'Forecast Mean',
+            data: meanData,
+            borderColor: '#00ff88',
+            borderWidth: 2,
+            pointRadius: 2,
+            pointBackgroundColor: '#00ff88',
+            fill: false,
+            order: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+          legend: {
+            labels: { color: '#e0e0e0', font: { family: 'monospace' } }
+          }
+        },
+        scales: {
+          x: {
+            ticks: {
+              color: '#888',
+              maxRotation: 45,
+              font: { size: 10 }
+            },
+            grid: { color: '#2a2a2a' }
+          },
+          y: {
+            ticks: { color: '#888' },
+            grid: { color: '#2a2a2a' },
+            title: {
+              display: true,
+              text: 'Price (USD)',
+              color: '#888'
+            }
+          }
+        }
+      }
+    });
+  }
+</script>
+
+</body>
+</html>
