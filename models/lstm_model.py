@@ -15,6 +15,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 from sklearn.preprocessing import MinMaxScaler
+from pandas.tseries.frequencies import to_offset
 
 import config
 from hardware import select_device, print_device_info, reproducible_generator, DeviceChoice
@@ -193,6 +194,7 @@ def forecast(
     target_scaler: MinMaxScaler,
     device: torch.device,
     interval: str = "1d",
+    last_timestamp: pd.Timestamp | None = None,
 ) -> dict:
     """Produce an *n_days* forward forecast with Monte Carlo Dropout confidence
     intervals via autoregressive rollout.
@@ -259,22 +261,31 @@ def forecast(
     lower = np.minimum(lower, mean - band_min)
     upper = np.maximum(upper, mean + band_min)
 
+    anchor = pd.Timestamp(last_timestamp) if last_timestamp is not None else pd.Timestamp.now()
+
     if interval == "1d":
         forecast_dates = pd.bdate_range(
-            start=pd.Timestamp.today() + pd.Timedelta(days=1),
+            start=anchor.normalize() + pd.Timedelta(days=1),
             periods=n_days,
         )
     else:
-        freq_map = {
-            "1m": "1min", "2m": "2min", "5m": "5min",
-            "15m": "15min", "30m": "30min", "60m": "60min",
-            "1h": "60min", "90m": "90min",
+        offset_map = {
+            "1m": to_offset("1min"),
+            "2m": to_offset("2min"),
+            "5m": to_offset("5min"),
+            "15m": to_offset("15min"),
+            "30m": to_offset("30min"),
+            "60m": to_offset("60min"),
+            "1h": to_offset("60min"),
+            "90m": to_offset("90min"),
+            "1wk": pd.offsets.Week(1),
+            "1mo": pd.offsets.MonthBegin(1),
         }
-        freq = freq_map.get(interval, "1min")
+        offset = offset_map.get(interval, to_offset("1D"))
         forecast_dates = pd.date_range(
-            start=pd.Timestamp.now().ceil(freq),
+            start=anchor + offset,
             periods=n_days,
-            freq=freq,
+            freq=offset,
         )
 
     forecast_dates = forecast_dates.strftime("%Y-%m-%d %H:%M").tolist()

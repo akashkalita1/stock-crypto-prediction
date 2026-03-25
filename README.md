@@ -2,7 +2,7 @@
 
 # 📈 Stock & Crypto Price Predictor
 
-### **LSTM Neural Network vs Linear Regression — End-to-End Forecasting Pipeline**
+### **Batch Forecasting Pipeline + Live Intraday Advisory Monitor**
 
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.2+-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org)
@@ -14,7 +14,7 @@
 
 <br>
 
-A modular, end-to-end Python CLI application that predicts stock and cryptocurrency prices using a **2-layer LSTM** (PyTorch) and **Linear Regression baseline** (scikit-learn). Features forward-looking forecasting with confidence intervals, buy/sell/hold signals, portfolio risk metrics, multi-ticker comparison, intraday data support, prediction accuracy tracking, and a dark-themed Flask web dashboard.
+A modular Python application for **batch price forecasting** and **live intraday advisory monitoring** across stocks and crypto. The repo combines a **2-layer LSTM** (PyTorch), linear and tabular scikit-learn models, technical indicators, confidence-banded forecasts, buy/sell/hold signals, multi-ticker comparison, and a live Flask dashboard with watchlist polling.
 
 **Built with hardware-aware defaults for Apple Silicon — reproducible by default.**
 
@@ -35,15 +35,17 @@ A modular, end-to-end Python CLI application that predicts stock and cryptocurre
 | 🧮 | **Technical Indicators** | SMA_7, SMA_30, daily volatility, RSI (interval-aware windows) |
 | 🧠 | **Deep Learning Model** | 2-layer LSTM with dropout (PyTorch) |
 | 📏 | **Baseline Model** | Linear Regression on flattened windows (scikit-learn) |
+| ⚡ | **Live Monitor Mode** | Local single-user watchlist polling with `5m` / `15m` / `1h` intervals |
+| 🤖 | **Hybrid Advisory Scoring** | LSTM + direction model + regime/move score + optional sentiment hook |
 | 🔮 | **Future Forecasting** | N-day ahead forecast with Monte Carlo Dropout confidence intervals |
 | 🎯 | **Accuracy Tracker** | Direction accuracy, within-1%/5% rates, best/worst day log |
 | 📢 | **Investment Signals** | RSI + SMA crossover + LSTM trend → composite BUY/SELL/HOLD |
 | 📉 | **Risk Metrics** | Sharpe ratio, max drawdown, annualized volatility, win rate |
 | 🔀 | **Multi-ticker Compare** | Side-by-side Sharpe, drawdown, and forecast return comparison |
-| 🌐 | **Web Dashboard** | Dark-themed Flask dashboard on localhost:5050 |
+| 🌐 | **Web Dashboard** | Live-first Flask dashboard on localhost:5050 with watchlist, history, and batch artifacts |
 | 🍎 | **Hardware Aware** | Auto-detects CUDA / MPS / CPU — Apple Silicon optimized |
 | 🔒 | **Reproducible** | Seeded Python, NumPy, PyTorch — deterministic by default |
-| 💾 | **Run Metadata** | Every run saves seed, device, hyperparams, metrics, signals to JSON |
+| 💾 | **State Persistence** | Batch run metadata plus live monitor state, config, history, and retrain queue files |
 
 ---
 
@@ -87,6 +89,13 @@ stock-crypto-prediction/
 ├── models/
 │   ├── lstm_model.py            # LSTM + forecast() + MC Dropout
 │   └── baseline.py              # Linear Regression baseline
+├── monitor/
+│   ├── service.py               # Monitor process/service facade
+│   ├── worker.py                # Background watchlist polling worker
+│   ├── modeling.py              # Intraday bundle training + persistence
+│   ├── scoring.py               # Hybrid advisory scoring + anti-flap logic
+│   ├── storage.py               # Monitor state/config/history persistence
+│   └── ...                      # Features, config, sentiment, shared types
 ├── analysis/
 │   ├── signals.py               # BUY/SELL/HOLD composite signal
 │   ├── risk.py                  # Sharpe, drawdown, volatility, win rate
@@ -134,13 +143,22 @@ pip install -r requirements.txt
 ```
 
 > **Tip:** On Apple Silicon Macs, PyTorch automatically detects the MPS backend. No extra setup needed.
+>
+> **Important:** use the repo virtualenv for all commands. The system `python` may not have the required modules. Examples below assume either `source venv/bin/activate` or explicit use of `./venv/bin/python`.
 
 ---
 
 ## 💻 Usage
 
+This repo now has **two modes**:
+
+1. **Batch forecasting mode** for one-off runs, backtests, forecasts, and comparison reports
+2. **Monitor mode** for live intraday advisory polling with the dashboard
+
+### Batch Forecasting Mode
+
 ```bash
-python main.py --ticker <SYMBOL> [options]
+./venv/bin/python main.py --ticker <SYMBOL> [options]
 ```
 
 | Argument | Required | Default | Description |
@@ -155,33 +173,56 @@ python main.py --ticker <SYMBOL> [options]
 | `--dashboard` | No | `False` | Launch Flask dashboard on port 5050 |
 | `--mode` | No | `safe` | `safe` = CPU / `fast` = MPS GPU |
 
+### Monitor Mode
+
+```bash
+./venv/bin/python main.py --monitor [monitor options]
+```
+
+| Argument | Required | Default | Description |
+|---|---|---|---|
+| `--monitor` | Yes | `False` | Switch from batch forecasting into live monitor mode |
+| `--watchlist` | No | existing config | Comma-separated tickers to seed the monitor watchlist |
+| `--monitor-config` | No | `output/monitor_config.json` | Optional JSON file used to seed monitor settings/watchlist |
+| `--retrain-now` | No | `False` | Force immediate retraining for the current monitor watchlist before continuing |
+| `--interval` | No | `15m` in monitor mode | Curated monitor intervals: `5m`, `15m`, `1h` |
+| `--dashboard` | No | `False` | Launch the live dashboard alongside the monitor worker |
+
 ### Examples
 
 ```bash
 # Daily prediction with forecast and investment report
-python main.py --ticker AAPL --start 2020-01-01 --end 2025-01-01 \
+./venv/bin/python main.py --ticker AAPL --start 2020-01-01 --end 2025-01-01 \
   --forecast-days 30 --invest-report
 
 # Launch the web dashboard after the run
-python main.py --ticker BTC-USD --start 2022-01-01 --end 2025-01-01 \
+./venv/bin/python main.py --ticker BTC-USD --start 2022-01-01 --end 2025-01-01 \
   --forecast-days 30 --invest-report --dashboard
 
 # Intraday 5-minute data (last 60 days max)
-python main.py --ticker AAPL --interval 5m \
+./venv/bin/python main.py --ticker AAPL --interval 5m \
   --start 2025-01-24 --end 2025-03-25 --forecast-days 78
 
 # Multi-ticker comparison
-python main.py --tickers AAPL,BTC-USD,ETH-USD,SPY \
+./venv/bin/python main.py --tickers AAPL,BTC-USD,ETH-USD,SPY \
   --start 2023-01-01 --end 2025-01-01 --forecast-days 30
 
 # Crypto — 1-hour intraday (last 730 days max)
-python main.py --ticker ETH-USD --interval 1h \
+./venv/bin/python main.py --ticker ETH-USD --interval 1h \
   --start 2023-03-25 --end 2025-03-25 --forecast-days 24
+
+# Live advisory monitor with a seeded watchlist and dashboard
+./venv/bin/python main.py --monitor --watchlist AAPL,BTC-USD --dashboard
+
+# Force an immediate retrain for the current monitor watchlist
+./venv/bin/python main.py --monitor --retrain-now
 ```
 
 ---
 
 ## 🔬 How It Works
+
+### Batch Forecasting Pipeline
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
@@ -231,6 +272,25 @@ python main.py --ticker ETH-USD --interval 1h \
 | **11** | **Investment signals** — RSI + SMA crossover + LSTM trend vote → composite BUY/SELL/HOLD |
 | **12** | **Risk metrics** — Sharpe ratio, max drawdown, annualized volatility, win rate |
 | **13** | **Save metadata** — writes `output/run_metadata.json` with full run details |
+
+### Live Intraday Monitor
+
+The monitor mode runs as a **local background worker** with file-based
+state persistence that the Flask dashboard reads live.
+
+1. Load or seed the watchlist from `output/monitor_config.json`
+2. Poll enabled tickers on curated `5m` / `15m` / `1h` cadences
+3. Fetch fresh OHLCV history and engineer intraday monitor features
+4. Train or load a per-ticker intraday bundle:
+   LSTM + direction model + move/regime model
+5. Score each ticker into advisory `BULLISH` / `BEARISH` / `NEUTRAL`
+   and `BUY` / `SELL` / `HOLD`
+6. Apply anti-flap logic so a new non-hold signal needs confirmation
+7. Persist:
+   `monitor_state.json`, `monitor_config.json`, `monitor_history*.jsonl.gz`,
+   `monitor_commands.jsonl`, and serialized model bundles
+8. The dashboard polls those artifacts every 15 seconds and exposes:
+   live watchlist state, recent events, history, config updates, and manual retrain actions
 
 ---
 
@@ -370,16 +430,23 @@ Every run generates files in the `output/` directory:
 
 | File | Description |
 |---|---|
-| `output/features_{ticker}.png` | SMA, volatility, RSI overview chart |
-| `output/predictions_{ticker}.png` | LSTM vs Linear Regression backtesting |
+| `output/features.png` | SMA, volatility, RSI overview chart |
+| `output/predictions.png` | LSTM vs Linear Regression backtesting |
 | `output/forecast_{ticker}.png` | Future price forecast with confidence band |
 | `output/signals_{ticker}.png` | Price chart with BUY/SELL/HOLD overlay |
 | `output/accuracy_{ticker}.png` | 4-panel accuracy tracker chart |
 | `output/comparison.png` | Multi-ticker Sharpe / drawdown / return chart |
 | `output/run_metadata.json` | Full run record including signals, risk, forecast |
-| `output/accuracy_{ticker}.json` | Per-day prediction accuracy log |
+| `output/accuracy_log_{ticker}.csv` | Per-day prediction accuracy log |
+| `output/accuracy_summary_{ticker}.json` | Prediction accuracy summary stats |
 | `output/comparison_results.json` | Multi-ticker comparison results |
 | `output/accuracy_report_{ticker}.html` | Interactive HTML accuracy report |
+| `output/monitor_state.json` | Latest live monitor snapshot for all watched tickers |
+| `output/monitor_config.json` | Persisted live monitor watchlist + settings |
+| `output/monitor_history.jsonl.gz` | Active compressed monitor event history |
+| `output/monitor_history_YYYY-MM.jsonl.gz` | Rotated monthly monitor history archives |
+| `output/monitor_commands.jsonl` | Manual retrain / refresh command queue from the dashboard |
+| `output/monitor_models/*.pkl` | Serialized per-ticker intraday model bundles |
 
 <details>
 <summary><b>📄 Example <code>run_metadata.json</code></b></summary>
@@ -500,6 +567,14 @@ Worst Day                        2023-10-26
 ---
 
 ## 📋 Changelog
+
+### v0.3.0 (2026-03-25)
+- Added a local single-user **intraday advisory monitor** via `--monitor`
+- Added persisted **watchlist/config/history/model** artifacts under `output/`
+- Added a **hybrid advisory score** combining LSTM, direction, and regime/move signals
+- Added **anti-flapping** confirmation logic for live BUY/SELL transitions
+- Reworked the Flask dashboard into a **live-first** UI with watchlist management, history, and manual retrain actions
+- Added new CLI flags: `--monitor`, `--watchlist`, `--monitor-config`, `--retrain-now`
 
 ### v0.2.0 (2026-03-25)
 - Added forward-looking forecasting with Monte Carlo Dropout confidence intervals (`--forecast-days`)

@@ -16,6 +16,7 @@ Usage:
 import argparse
 import json
 import os
+import traceback
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -51,6 +52,8 @@ from analysis.accuracy_report import generate_accuracy_report
 from analysis.signals import compute_signals
 from analysis.risk import compute_risk_metrics
 from analysis.comparison import run_comparison
+
+MONITOR_INTERVALS = {"5m", "15m", "1h"}
 
 
 def parse_args() -> argparse.Namespace:
@@ -115,10 +118,35 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Launch the Flask dashboard after the pipeline completes (port 5050)",
     )
+    parser.add_argument(
+        "--monitor",
+        action="store_true",
+        help="Run the live intraday advisory monitor instead of the batch pipeline",
+    )
+    parser.add_argument(
+        "--watchlist",
+        type=str,
+        default=None,
+        help='Comma-separated tickers for monitor mode (e.g. "AAPL,BTC-USD")',
+    )
+    parser.add_argument(
+        "--monitor-config",
+        type=str,
+        default=None,
+        help="Optional JSON file used to seed the monitor watchlist/settings",
+    )
+    parser.add_argument(
+        "--retrain-now",
+        action="store_true",
+        help="Force an immediate retrain for the current monitor watchlist before continuing",
+    )
 
     args = parser.parse_args()
 
-    if not args.tickers and not args.ticker:
+    if args.monitor and args.tickers:
+        parser.error("--tickers comparison mode cannot be combined with --monitor.")
+
+    if not args.monitor and not args.tickers and not args.ticker:
         parser.error("Either --ticker or --tickers is required.")
 
     return args
@@ -131,14 +159,103 @@ def _json_default(x):
     return str(x)
 
 
+def _monitor_interval_from_args(args: argparse.Namespace) -> str:
+    interval = args.interval
+    if interval == "1d":
+        return "15m"
+    if interval not in MONITOR_INTERVALS:
+        raise SystemExit(
+            f"[error] Unsupported monitor interval '{interval}'. "
+            f"Use one of: {', '.join(sorted(MONITOR_INTERVALS))}."
+        )
+    return interval
+
+
+def _load_monitor_seed_config(path: str):
+    from monitor import MonitorWatchlistConfig
+
+    with open(path) as handle:
+        payload = json.load(handle)
+    return MonitorWatchlistConfig.from_dict(payload)
+
+
+def _build_monitor_items(args: argparse.Namespace):
+    from monitor import WatchlistItem, normalize_asset_type
+
+    tickers: list[str] = []
+    if args.watchlist:
+        tickers.extend(part.strip().upper() for part in args.watchlist.split(",") if part.strip())
+    if args.ticker:
+        tickers.append(args.ticker.strip().upper())
+
+    interval = _monitor_interval_from_args(args)
+    items = []
+    seen: set[str] = set()
+    for ticker in tickers:
+        if ticker in seen:
+            continue
+        seen.add(ticker)
+        items.append(
+            WatchlistItem(
+                ticker=ticker,
+                asset_type=normalize_asset_type(None, ticker),
+                interval=interval,
+                enabled=True,
+            ).normalized()
+        )
+    return items
+
+
+def run_monitor_mode(args: argparse.Namespace) -> None:
+    from monitor import MonitorService, MonitorSettings
+
+    settings = MonitorSettings(output_dir="output")
+    service = MonitorService(settings=settings)
+
+    if args.monitor_config:
+        seeded_config = _load_monitor_seed_config(args.monitor_config)
+        service.worker.save_watchlist(seeded_config)
+
+    cli_items = _build_monitor_items(args)
+    if cli_items:
+        service.set_watchlist(cli_items)
+
+    watchlist = service.get_watchlist()
+    forced_tickers = [item.ticker for item in watchlist.items] if args.retrain_now else None
+
+    if forced_tickers or watchlist.items:
+        service.run_once(force_tickers=forced_tickers)
+
+    if args.dashboard:
+        process = service.start_process()
+        try:
+            from dashboard.app import app
+
+            print("\n[monitor] Starting advisory worker and Flask dashboard on http://localhost:5050 ...")
+            app.run(debug=False, port=5050)
+        finally:
+            if process.is_alive():
+                process.terminate()
+                process.join(timeout=5)
+        return
+
+    print("[monitor] Starting advisory worker in foreground mode.")
+    service.run_forever()
+
+
 def main() -> None:
     args = parse_args()
     os.makedirs("output", exist_ok=True)
+    pipeline_succeeded = False
 
     if args.mode is not None:
         config.DEVICE_MODE = args.mode
 
     seed_everything()
+
+    if args.monitor:
+        run_monitor_mode(args)
+        return
 
     try:
         INTRADAY_INTERVALS = {"1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h"}
@@ -254,6 +371,7 @@ def main() -> None:
                 lstm_model, last_window, args.forecast_days,
                 lstm_feat_scaler, lstm_tgt_scaler, device_choice.device,
                 interval=args.interval,
+                last_timestamp=df.index[-1],
             )
             plot_forecast(df, forecast_dict, args.ticker, "output")
 
@@ -265,7 +383,11 @@ def main() -> None:
                 signals_dict = compute_signals(
                     df, forecast_prices=np.array(forecast_dict["mean"]),
                 )
-                risk_dict = compute_risk_metrics(df)
+                risk_dict = compute_risk_metrics(
+                    df,
+                    interval=args.interval,
+                    ticker=args.ticker,
+                )
                 plot_signals(df, signals_dict, args.ticker, "output")
 
             # ── 11. Save Run Metadata ───────────────────────────────────────
@@ -284,16 +406,17 @@ def main() -> None:
                 risk_dict=risk_dict,
                 accuracy_dict=accuracy_summary,
             )
+        pipeline_succeeded = True
 
     except Exception as e:
         print(f"[error] Pipeline failed: {e}")
-        print("[error] Dashboard will launch with existing output "
-              "files if available.")
+        traceback.print_exc()
+        raise SystemExit(1) from e
 
     # ════════════════════════════════════════════════════════════════════════
     # Optional: launch dashboard
     # ════════════════════════════════════════════════════════════════════════
-    if args.dashboard:
+    if args.dashboard and pipeline_succeeded:
         from dashboard.app import app
         print("\n[dashboard] Starting Flask server on http://localhost:5050 ...")
         app.run(debug=False, port=5050)

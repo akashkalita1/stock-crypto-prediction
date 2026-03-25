@@ -3,339 +3,1468 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{ metadata.get('ticker', 'N/A') }} — Prediction Dashboard</title>
+  <title>Intraday Advisory Monitor</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #081019;
+      --bg-2: #0e1726;
+      --panel: rgba(12, 20, 33, 0.92);
+      --panel-2: rgba(17, 27, 44, 0.92);
+      --line: rgba(134, 185, 255, 0.14);
+      --text: #e5eefc;
+      --muted: #8aa0bf;
+      --accent: #7cf7c4;
+      --accent-2: #6aa7ff;
+      --warn: #ffbf66;
+      --bad: #ff6b7a;
+      --good: #2ee59d;
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.32);
+    }
 
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { min-height: 100%; }
     body {
-      background: #0f0f0f;
-      color: #e0e0e0;
-      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
-      line-height: 1.6;
-      padding: 2rem;
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(124, 247, 196, 0.10), transparent 28%),
+        radial-gradient(circle at top right, rgba(106, 167, 255, 0.14), transparent 30%),
+        linear-gradient(160deg, var(--bg), var(--bg-2));
+      font-family: "SF Mono", "Cascadia Code", "JetBrains Mono", "Consolas", monospace;
+      line-height: 1.45;
     }
 
-    a { color: #00ff88; }
-
-    .container { max-width: 1280px; margin: 0 auto; }
-
-    /* ── Header ─────────────────────────────────────────────── */
-    .header {
-      border-bottom: 2px solid #00ff88;
-      padding-bottom: 1rem;
-      margin-bottom: 2rem;
-    }
-    .header h1 {
-      font-size: 2rem;
-      color: #00ff88;
-      letter-spacing: 0.04em;
-    }
-    .header .timestamp {
-      font-size: 0.85rem;
-      color: #888;
-      margin-top: 0.25rem;
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button, input, select {
+      font: inherit;
     }
 
-    /* ── Cards ──────────────────────────────────────────────── */
+    .shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 24px 18px 40px;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 24px;
+      background:
+        linear-gradient(135deg, rgba(124, 247, 196, 0.10), transparent 32%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02)),
+        var(--panel);
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: auto -8% -65% auto;
+      width: 320px;
+      height: 320px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(106, 167, 255, 0.20), transparent 68%);
+      pointer-events: none;
+      filter: blur(6px);
+    }
+
+    .hero-top {
+      display: flex;
+      gap: 18px;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(1.65rem, 3vw, 2.5rem);
+      letter-spacing: 0.02em;
+    }
+
+    .hero .subline {
+      margin-top: 8px;
+      color: var(--muted);
+      max-width: 900px;
+    }
+
+    .chips {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+      font-size: 0.8rem;
+    }
+
+    .chip strong { color: var(--accent); }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .btn:hover { transform: translateY(-1px); border-color: rgba(124, 247, 196, 0.48); }
+    .btn.primary { background: linear-gradient(135deg, rgba(124, 247, 196, 0.16), rgba(106, 167, 255, 0.14)); }
+    .btn.danger { border-color: rgba(255, 107, 122, 0.35); }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin: 18px 0;
+      flex-wrap: wrap;
+    }
+
+    .tab {
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .tab.active {
+      color: var(--text);
+      background: rgba(124, 247, 196, 0.14);
+      border-color: rgba(124, 247, 196, 0.42);
+    }
+
+    .grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .grid.live-grid {
+      grid-template-columns: 1.6fr 1fr;
+      align-items: start;
+    }
+
     .card {
-      background: #1a1a1a;
-      border: 1px solid #2a2a2a;
-      border-left: 3px solid #00ff88;
-      border-radius: 6px;
-      padding: 1.5rem;
-      margin-bottom: 2rem;
-    }
-    .card h2 {
-      color: #00ff88;
-      font-size: 1.1rem;
-      margin-bottom: 1rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+      position: relative;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02)), var(--panel);
+      box-shadow: var(--shadow);
+      padding: 18px;
     }
 
-    /* ── Metrics Table ─────────────────────────────────────── */
-    table {
+    .card h2, .card h3 {
+      margin: 0 0 12px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      font-size: 0.92rem;
+      color: var(--accent);
+    }
+
+    .muted { color: var(--muted); }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .summary-card {
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.025);
+    }
+
+    .summary-card .label {
+      color: var(--muted);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .summary-card .value {
+      margin-top: 8px;
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+
+    .summary-card .caption {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 34px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+      font-size: 0.82rem;
+    }
+
+    .status-pill.good { border-color: rgba(46, 229, 157, 0.35); color: #9df8d0; }
+    .status-pill.warn { border-color: rgba(255, 191, 102, 0.35); color: #ffd79b; }
+    .status-pill.bad { border-color: rgba(255, 107, 122, 0.35); color: #ffb1ba; }
+
+    .sparkline-wrap {
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.025);
+      padding: 16px;
+    }
+
+    .sparkline-meta {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .sparkline-meta select {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .sparkline-box {
+      min-height: 180px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.04);
+      background: linear-gradient(180deg, rgba(7,14,25,0.65), rgba(7,14,25,0.35));
+      overflow: hidden;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.03);
+      color: var(--text);
+    }
+
+    .field textarea { min-height: 84px; resize: vertical; }
+
+    .field.inline {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      padding-top: 28px;
+    }
+
+    .field.inline input { width: auto; }
+
+    .watchlist-table {
       width: 100%;
       border-collapse: collapse;
+      margin-top: 14px;
+      overflow: hidden;
     }
-    th, td {
+
+    .watchlist-table th,
+    .watchlist-table td {
       text-align: left;
-      padding: 0.6rem 1rem;
-      border-bottom: 1px solid #2a2a2a;
+      padding: 11px 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      vertical-align: top;
     }
-    th {
-      color: #00ff88;
-      font-weight: 600;
-      font-size: 0.8rem;
+
+    .watchlist-table th {
+      color: var(--muted);
+      font-size: 0.72rem;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.08em;
     }
-    td { font-size: 0.9rem; }
 
-    /* ── Signal Badge ──────────────────────────────────────── */
+    .watchlist-table tbody tr {
+      cursor: pointer;
+    }
+
+    .watchlist-table tbody tr:hover {
+      background: rgba(255,255,255,0.03);
+    }
+
     .badge {
-      display: inline-block;
-      padding: 0.2rem 0.75rem;
-      border-radius: 4px;
-      font-weight: 700;
-      font-size: 0.85rem;
-      letter-spacing: 0.04em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 30px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      border: 1px solid transparent;
     }
-    .badge-buy  { background: #00ff8833; color: #00ff88; border: 1px solid #00ff88; }
-    .badge-sell { background: #ff444433; color: #ff4444; border: 1px solid #ff4444; }
-    .badge-hold { background: #ffaa0033; color: #ffaa00; border: 1px solid #ffaa00; }
-    .badge-na   { background: #44444433; color: #888;    border: 1px solid #555;    }
 
-    /* ── Charts Grid ───────────────────────────────────────── */
+    .badge.buy, .badge.bullish {
+      background: rgba(46, 229, 157, 0.12);
+      color: #a3f8d3;
+      border-color: rgba(46, 229, 157, 0.30);
+    }
+
+    .badge.sell, .badge.bearish {
+      background: rgba(255, 107, 122, 0.12);
+      color: #ffbcc4;
+      border-color: rgba(255, 107, 122, 0.30);
+    }
+
+    .badge.hold, .badge.neutral {
+      background: rgba(255, 191, 102, 0.12);
+      color: #ffd79b;
+      border-color: rgba(255, 191, 102, 0.30);
+    }
+
+    .badge.info { background: rgba(106, 167, 255, 0.12); color: #bad1ff; border-color: rgba(106, 167, 255, 0.30); }
+    .badge.dim { background: rgba(255,255,255,0.05); color: var(--muted); border-color: rgba(255,255,255,0.08); }
+
+    .progress {
+      width: 140px;
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(255,255,255,0.08);
+      margin-top: 6px;
+    }
+
+    .progress > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    }
+
+    .stack {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .event-log {
+      display: grid;
+      gap: 10px;
+    }
+
+    .event {
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 14px;
+      background: rgba(255,255,255,0.025);
+      padding: 12px;
+    }
+
+    .event .top {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .event .message {
+      color: var(--text);
+      font-size: 0.88rem;
+    }
+
+    .event .meta {
+      color: var(--muted);
+      font-size: 0.74rem;
+    }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .pagination .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hidden { display: none !important; }
+
+    .batch-wrap {
+      display: grid;
+      gap: 16px;
+    }
+
     .charts-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1.5rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
     }
+
     .charts-grid img {
       width: 100%;
-      border-radius: 6px;
-      border: 1px solid #2a2a2a;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+      display: block;
     }
+
     .chart-label {
-      font-size: 0.75rem;
-      color: #888;
-      margin-top: 0.4rem;
+      margin-top: 8px;
       text-align: center;
+      color: var(--muted);
+      font-size: 0.76rem;
     }
 
-    /* ── Forecast Canvas ───────────────────────────────────── */
-    .forecast-canvas-wrapper {
-      position: relative;
-      width: 100%;
-      max-height: 420px;
+    .report-links {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
     }
 
-    @media (max-width: 800px) {
-      .charts-grid { grid-template-columns: 1fr; }
-      body { padding: 1rem; }
+    .report-links a {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.03);
+    }
+
+    .empty-state {
+      color: var(--muted);
+      padding: 18px;
+      border: 1px dashed rgba(255,255,255,0.12);
+      border-radius: 16px;
+      background: rgba(255,255,255,0.02);
+    }
+
+    @media (max-width: 1080px) {
+      .grid.live-grid,
+      .summary-grid,
+      .status-grid,
+      .controls,
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .shell { padding: 14px 12px 28px; }
+      .hero, .card { border-radius: 16px; }
+      .watchlist-table {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+      }
     }
   </style>
 </head>
 <body>
-<div class="container">
+<div class="shell">
+  {% set monitor = monitor or {} %}
+  {% set monitor_summary = monitor.get('summary', {}) %}
+  {% set monitor_config = monitor.get('config', {}) %}
+  {% set monitor_state = monitor.get('state', {}) %}
+  {% set live_watchlist = monitor.get('watchlist', []) %}
+  {% set recent_events = monitor.get('recent_events', []) %}
+  {% set recent_history = monitor.get('recent_history', []) %}
+  {% set pending_commands = monitor.get('pending_commands', []) %}
 
-  <!-- ═══ Header ═══════════════════════════════════════════════════════ -->
-  <div class="header">
-    <h1>{{ metadata.get('ticker', 'N/A') }}</h1>
-    <div class="timestamp">
-      Run: {{ metadata.get('timestamp', 'N/A') }}
-      &nbsp;|&nbsp;
-      Range: {{ metadata.get('date_range', {}).get('start', '?') }}
-      to {{ metadata.get('date_range', {}).get('end', '?') }}
-    </div>
-  </div>
-
-  <!-- ═══ Metrics Table ════════════════════════════════════════════════ -->
-  <div class="card">
-    <h2>Performance Metrics</h2>
-    <table>
-      <thead>
-        <tr>
-          <th>Metric</th>
-          <th>LSTM</th>
-          <th>Linear Regression</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% set lstm = metadata.get('results', {}).get('lstm', {}) %}
-        {% set lr = metadata.get('results', {}).get('linear_regression', {}) %}
-        <tr>
-          <td>MAE</td>
-          <td>{{ '%.4f' % lstm.mae if lstm.get('mae') is not none else 'N/A' }}</td>
-          <td>{{ '%.4f' % lr.mae if lr.get('mae') is not none else 'N/A' }}</td>
-        </tr>
-        <tr>
-          <td>RMSE</td>
-          <td>{{ '%.4f' % lstm.rmse if lstm.get('rmse') is not none else 'N/A' }}</td>
-          <td>{{ '%.4f' % lr.rmse if lr.get('rmse') is not none else 'N/A' }}</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <!-- ═══ Accuracy Reports ══════════════════════════════════════════════ -->
-  {% if report_tickers %}
-  <div class="card">
-    <h2>🎯 Accuracy Reports</h2>
-    {% for t in report_tickers %}
-      <a href="/accuracy/{{ t }}"
-         style="color:#00ff88; margin-right:16px;">
-        📄 {{ t }} Accuracy Report
-      </a>
-    {% endfor %}
-  </div>
-  {% endif %}
-
-  <!-- ═══ Risk & Signal Metrics ════════════════════════════════════════ -->
-  <div class="card">
-    <h2>Risk &amp; Signal Analysis</h2>
-    {% if metadata.get('risk') or metadata.get('signal') %}
-    <table>
-      <thead>
-        <tr><th>Metric</th><th>Value</th></tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>Sharpe Ratio</td>
-          <td>{{ metadata.get('risk', {}).get('sharpe', 'N/A') }}</td>
-        </tr>
-        <tr>
-          <td>Max Drawdown</td>
-          <td>{{ metadata.get('risk', {}).get('max_drawdown', 'N/A') }}</td>
-        </tr>
-        <tr>
-          <td>Annualized Volatility</td>
-          <td>{{ metadata.get('risk', {}).get('annualized_volatility', 'N/A') }}</td>
-        </tr>
-        <tr>
-          <td>Win Rate</td>
-          <td>{{ metadata.get('risk', {}).get('win_rate', 'N/A') }}{% if metadata.get('risk', {}).get('win_rate') is not none %}%{% endif %}</td>
-        </tr>
-        <tr>
-          <td>Composite Signal</td>
-          <td>
-            {% set sig = metadata.get('signal', {}).get('signal', '') %}
-            {% if sig == 'BUY' %}
-              <span class="badge badge-buy">BUY</span>
-            {% elif sig == 'SELL' %}
-              <span class="badge badge-sell">SELL</span>
-            {% elif sig == 'HOLD' %}
-              <span class="badge badge-hold">HOLD</span>
-            {% else %}
-              <span class="badge badge-na">N/A</span>
-            {% endif %}
-            {% set conf = metadata.get('signal', {}).get('confidence', '') %}
-            {% if conf != '' %}
-              <span style="color:#888; margin-left:0.5rem; font-size:0.85rem;">
-                ({{ (conf * 100) | round }}% confidence)
-              </span>
-            {% endif %}
-          </td>
-        </tr>
-      </tbody>
-    </table>
-    {% else %}
-    <p style="color:#888; font-size:0.9rem;">
-      Not available. Re-run the pipeline with <code style="color:#00ff88;">--invest-report</code> to generate risk and signal analysis.
-    </p>
-    {% endif %}
-  </div>
-
-  <!-- ═══ Charts Grid ══════════════════════════════════════════════════ -->
-  <div class="card">
-    <h2>Charts</h2>
-    {% if images %}
-    <div class="charts-grid">
-      {% for img in images %}
+  <section class="hero">
+    <div class="hero-top">
       <div>
-        <img src="data:image/png;base64,{{ img.data }}" alt="{{ img.name }}">
-        <div class="chart-label">{{ img.name }}</div>
+        <h1>Intraday Advisory Monitor</h1>
+        <div class="subline">
+          Live watchlist polling, bullish / bearish / neutral scoring, manual retrain hooks, and batch artifacts in one dashboard.
+        </div>
+        <div class="chips">
+          <span class="chip"><strong>{{ monitor.get('status', 'idle')|upper }}</strong> monitor</span>
+          <span class="chip"><strong>{{ monitor.get('updated_at', 'N/A') }}</strong> last refresh</span>
+          <span class="chip"><strong>{{ monitor_summary.get('watchlist_total', 0) }}</strong> tracked tickers</span>
+          <span class="chip"><strong>{{ monitor_summary.get('pending_commands', 0) }}</strong> queued actions</span>
+          <span class="chip"><strong>{{ 'enabled' if monitor_summary.get('sentiment_enabled') else 'disabled' }}</strong> sentiment hook</span>
+          <span class="chip"><strong>{{ monitor_summary.get('poll_interval_seconds', 15) }}s</strong> dashboard poll</span>
+        </div>
       </div>
-      {% endfor %}
+      <div class="toolbar">
+        <button class="btn primary" id="refreshNowBtn" type="button">Refresh now</button>
+        <button class="btn" id="queueAllRetrainBtn" type="button">Queue retrain all</button>
+        <button class="btn" id="jumpToBatchBtn" type="button">View batch output</button>
+      </div>
     </div>
-    {% else %}
-    <p style="color:#888; font-size:0.9rem;">No charts generated yet. Run the pipeline first to produce output.</p>
-    {% endif %}
+
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="label">Bullish / Bearish / Neutral</div>
+        <div class="value">{{ monitor_summary.get('bullish', 0) }} / {{ monitor_summary.get('bearish', 0) }} / {{ monitor_summary.get('neutral', 0) }}</div>
+        <div class="caption">Current stance distribution across the watchlist</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">BUY / SELL / HOLD</div>
+        <div class="value">{{ monitor_summary.get('buy', 0) }} / {{ monitor_summary.get('sell', 0) }} / {{ monitor_summary.get('hold', 0) }}</div>
+        <div class="caption">Advisory actions derived from the ensemble</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">State Quality</div>
+        <div class="value">{{ monitor_summary.get('errored', 0) }} err / {{ monitor_summary.get('stale', 0) }} stale</div>
+        <div class="caption">Signals degraded to HOLD on stale data or model errors</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Files Present</div>
+        <div class="value">{{ 'yes' if monitor.get('files', {}).get('state') else 'no' }} / {{ 'yes' if monitor.get('files', {}).get('config') else 'no' }}</div>
+        <div class="caption">State and config files from the monitor worker</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="liveTab" type="button">Live Monitor</button>
+    <button class="tab" data-tab="batchTab" type="button">Batch Artifacts</button>
   </div>
 
-  <!-- ═══ Forecast Chart (Chart.js) ════════════════════════════════════ -->
-  {% if metadata.get('forecast') %}
-  <div class="card">
-    <h2>LSTM Forecast ({{ metadata.get('forecast', {}).get('days', 'N/A') }} days)</h2>
-    <div class="forecast-canvas-wrapper">
-      <canvas id="forecastChart"></canvas>
-    </div>
-  </div>
-  {% endif %}
+  <section id="liveTab" class="tab-panel">
+    <div class="grid live-grid">
+      <div class="card">
+        <h2>Watchlist Status</h2>
+        <div class="sparkline-wrap">
+          <div class="sparkline-meta">
+            <div>
+              <div class="muted">Selected ticker</div>
+              <div id="sparklineTicker" style="font-size:1.1rem;font-weight:700;">{{ live_watchlist[0].get('ticker', 'N/A') if live_watchlist else 'N/A' }}</div>
+            </div>
+            <div class="stack">
+              <select id="sparklineTickerSelect">
+                {% if live_watchlist %}
+                  {% for item in live_watchlist %}
+                    <option value="{{ item.get('ticker') }}">{{ item.get('ticker') }}</option>
+                  {% endfor %}
+                {% else %}
+                  <option value="">No tickers yet</option>
+                {% endif %}
+              </select>
+              <span class="badge dim">15s polling</span>
+            </div>
+          </div>
+          <div id="sparklineBox" class="sparkline-box"></div>
+        </div>
 
+        <table class="watchlist-table" id="watchlistTable">
+          <thead>
+            <tr>
+              <th>Ticker</th>
+              <th>Asset</th>
+              <th>Interval</th>
+              <th>Signal</th>
+              <th>Confidence</th>
+              <th>Freshness</th>
+              <th>Model Age</th>
+              <th>Sentiment</th>
+              <th>Last Update</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="watchlistBody">
+            {% if live_watchlist %}
+              {% for item in live_watchlist %}
+                <tr data-ticker="{{ item.get('ticker') }}">
+                  <td>
+                    <div class="stack">
+                      <strong>{{ item.get('ticker') }}</strong>
+                      {% if not item.get('enabled', True) %}
+                        <span class="badge dim">disabled</span>
+                      {% endif %}
+                    </div>
+                    <div class="muted" style="font-size:0.76rem;margin-top:4px;">{{ item.get('reason', '') }}</div>
+                  </td>
+                  <td><span class="badge info">{{ item.get('asset_type', 'stock') }}</span></td>
+                  <td><span class="badge dim">{{ item.get('interval', '15m') }}</span></td>
+                  <td>
+                    <span class="badge {{ 'bullish' if item.get('stance') == 'BULLISH' else 'bearish' if item.get('stance') == 'BEARISH' else 'neutral' }}">
+                      {{ item.get('action', 'HOLD') }}
+                    </span>
+                    <div style="margin-top:6px;">
+                      <span class="badge dim">{{ item.get('stance', 'NEUTRAL') }}</span>
+                    </div>
+                  </td>
+                  <td>
+                    {% set conf = item.get('confidence') %}
+                    <div>{{ '%.1f%%' % (conf * 100) if conf is number else (conf if conf is not none else 'N/A') }}</div>
+                    <div class="progress"><span style="width: {{ ((conf * 100) if conf is number else 0) | round(0) }}%;"></span></div>
+                  </td>
+                  <td>{{ item.get('freshness', 'unknown') }}</td>
+                  <td>{{ item.get('model_age', 'N/A') }}</td>
+                  <td>{{ item.get('sentiment_status', 'news unavailable') }}</td>
+                  <td>{{ item.get('last_update', 'N/A') }}</td>
+                  <td>
+                    <div class="stack">
+                      <button class="btn" type="button" data-action="retrain" data-ticker="{{ item.get('ticker') }}">Retrain</button>
+                      <button class="btn danger" type="button" data-action="remove" data-ticker="{{ item.get('ticker') }}">Remove</button>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="10">
+                  <div class="empty-state">
+                    No watchlist yet. Add a ticker below to start live monitoring.
+                  </div>
+                </td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid" style="gap:16px;">
+        <div class="card">
+          <h2>Watchlist Controls</h2>
+          <form id="watchlistForm">
+            <div class="controls">
+              <div class="field">
+                <label for="tickerInput">Ticker</label>
+                <input id="tickerInput" name="ticker" placeholder="AAPL" required>
+              </div>
+              <div class="field">
+                <label for="assetTypeInput">Asset type</label>
+                <select id="assetTypeInput" name="asset_type">
+                  <option value="stock">stock</option>
+                  <option value="crypto">crypto</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="intervalInput">Interval</label>
+                <select id="intervalInput" name="interval">
+                  <option value="5m">5m</option>
+                  <option value="15m" selected>15m</option>
+                  <option value="1h">1h</option>
+                </select>
+              </div>
+              <div class="field inline">
+                <input id="enabledInput" name="enabled" type="checkbox" checked>
+                <label for="enabledInput" style="margin:0;">Enabled</label>
+              </div>
+            </div>
+            <div class="toolbar" style="margin-top:14px;">
+              <button class="btn primary" type="submit">Add / update ticker</button>
+              <button class="btn" type="button" id="clearWatchlistFormBtn">Clear</button>
+            </div>
+            <div class="muted" style="margin-top:10px;font-size:0.82rem;">
+              Add/remove entries here. Signal generation and retraining are handled by the monitor worker.
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Settings</h2>
+          <form id="settingsForm">
+            <div class="controls">
+              <div class="field inline">
+                <input id="sentimentEnabledInput" type="checkbox" {% if monitor_config.get('settings', {}).get('sentiment_enabled', True) %}checked{% endif %}>
+                <label for="sentimentEnabledInput" style="margin:0;">Enable sentiment hook</label>
+              </div>
+              <div class="field">
+                <label for="pollIntervalInput">Poll interval seconds</label>
+                <input id="pollIntervalInput" type="number" min="5" max="300" step="1" value="{{ monitor_config.get('settings', {}).get('poll_interval_seconds', 15) }}">
+              </div>
+            </div>
+            <div class="toolbar" style="margin-top:14px;">
+              <button class="btn primary" type="submit">Save settings</button>
+              <button class="btn" type="button" id="refreshConfigBtn">Reload config</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Alert Log</h2>
+          <div id="eventLog" class="event-log">
+            {% if recent_events %}
+              {% for event in recent_events %}
+                <div class="event">
+                  <div class="top">
+                    <div class="stack">
+                      <span class="badge {{ event.get('severity', 'info') }}">{{ event.get('severity', 'info') }}</span>
+                      {% if event.get('ticker') %}
+                        <span class="badge dim">{{ event.get('ticker') }}</span>
+                      {% endif %}
+                      {% if event.get('action') %}
+                        <span class="badge {{ event.get('action')|lower }}">{{ event.get('action') }}</span>
+                      {% endif %}
+                    </div>
+                    <div class="meta">{{ event.get('timestamp', 'N/A') }}</div>
+                  </div>
+                  <div class="message">{{ event.get('message', 'No message') }}</div>
+                  {% if event.get('details') %}
+                    <div class="meta" style="margin-top:6px;">{{ event.get('details') }}</div>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            {% else %}
+              <div class="empty-state">No alerts yet. The monitor worker will populate this as signals change.</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Paged History</h2>
+          <div id="historyLog" class="event-log"></div>
+          <div class="pagination">
+            <div class="muted" id="historySummary">Loading history ...</div>
+            <div class="controls">
+              <button class="btn" type="button" id="historyPrevBtn">Prev</button>
+              <button class="btn" type="button" id="historyNextBtn">Next</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Pending Commands</h2>
+          <div id="pendingCommands" class="event-log">
+            {% if pending_commands %}
+              {% for command in pending_commands %}
+                <div class="event">
+                  <div class="top">
+                    <span class="badge info">{{ command.get('type', 'command') }}</span>
+                    {% if command.get('ticker') %}
+                      <span class="badge dim">{{ command.get('ticker') }}</span>
+                    {% endif %}
+                    <div class="meta">{{ command.get('timestamp', 'N/A') }}</div>
+                  </div>
+                  <div class="message">{{ command.get('message', '') }}</div>
+                </div>
+              {% endfor %}
+            {% else %}
+              <div class="empty-state">No queued actions.</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="batchTab" class="tab-panel hidden">
+    <div class="batch-wrap">
+      <div class="card">
+        <h2>Batch Snapshot</h2>
+        <div class="chips">
+          <span class="chip"><strong>{{ metadata.get('ticker', 'N/A') }}</strong> ticker</span>
+          <span class="chip"><strong>{{ metadata.get('timestamp', 'N/A') }}</strong> run time</span>
+          <span class="chip"><strong>{{ metadata.get('date_range', {}).get('start', '?') }}</strong> start</span>
+          <span class="chip"><strong>{{ metadata.get('date_range', {}).get('end', '?') }}</strong> end</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Performance Metrics</h2>
+        <table class="watchlist-table" style="margin-top:0;">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>LSTM</th>
+              <th>Linear Regression</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% set lstm = metadata.get('results', {}).get('lstm', {}) %}
+            {% set lr = metadata.get('results', {}).get('linear_regression', {}) %}
+            <tr>
+              <td>MAE</td>
+              <td>{{ '%.4f' % lstm.mae if lstm.get('mae') is not none else 'N/A' }}</td>
+              <td>{{ '%.4f' % lr.mae if lr.get('mae') is not none else 'N/A' }}</td>
+            </tr>
+            <tr>
+              <td>RMSE</td>
+              <td>{{ '%.4f' % lstm.rmse if lstm.get('rmse') is not none else 'N/A' }}</td>
+              <td>{{ '%.4f' % lr.rmse if lr.get('rmse') is not none else 'N/A' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>Risk & Signal Analysis</h2>
+        {% if metadata.get('risk') or metadata.get('signal') %}
+        <table class="watchlist-table" style="margin-top:0;">
+          <thead>
+            <tr><th>Metric</th><th>Value</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Sharpe Ratio</td>
+              <td>{{ metadata.get('risk', {}).get('sharpe', 'N/A') }}</td>
+            </tr>
+            <tr>
+              <td>Max Drawdown</td>
+              <td>{{ metadata.get('risk', {}).get('max_drawdown', 'N/A') }}</td>
+            </tr>
+            <tr>
+              <td>Annualized Volatility</td>
+              <td>{{ metadata.get('risk', {}).get('annualized_volatility', 'N/A') }}</td>
+            </tr>
+            <tr>
+              <td>Win Rate</td>
+              <td>{{ metadata.get('risk', {}).get('win_rate', 'N/A') }}{% if metadata.get('risk', {}).get('win_rate') is not none %}%{% endif %}</td>
+            </tr>
+            <tr>
+              <td>Composite Signal</td>
+              <td>
+                {% set sig = metadata.get('signal', {}).get('signal', '') %}
+                {% if sig == 'BUY' %}
+                  <span class="badge buy">BUY</span>
+                {% elif sig == 'SELL' %}
+                  <span class="badge sell">SELL</span>
+                {% elif sig == 'HOLD' %}
+                  <span class="badge hold">HOLD</span>
+                {% else %}
+                  <span class="badge dim">N/A</span>
+                {% endif %}
+                {% set conf = metadata.get('signal', {}).get('confidence', '') %}
+                {% if conf != '' %}
+                  <span class="muted" style="margin-left:0.5rem;">{{ (conf * 100) | round }}% confidence</span>
+                {% endif %}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">Re-run the batch pipeline with `--invest-report` to populate risk and signal analysis.</div>
+        {% endif %}
+      </div>
+
+      {% if report_tickers %}
+      <div class="card">
+        <h2>Accuracy Reports</h2>
+        <div class="report-links">
+          {% for t in report_tickers %}
+            <a href="/accuracy/{{ t }}">Accuracy report: {{ t }}</a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="card">
+        <h2>Comparison Results</h2>
+        {% if comparison_results %}
+          <table class="watchlist-table" style="margin-top:0;">
+            <thead>
+              <tr>
+                <th>Ticker</th>
+                <th>LSTM MAE</th>
+                <th>LR MAE</th>
+                <th>Forecast Return</th>
+                <th>Signal</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in comparison_results %}
+              <tr>
+                <td><strong>{{ row.get('ticker', 'N/A') }}</strong></td>
+                <td>{{ row.get('lstm_metrics', {}).get('mae', 'N/A') }}</td>
+                <td>{{ row.get('lr_metrics', {}).get('mae', 'N/A') }}</td>
+                <td>{{ row.get('forecast_return_pct', 'N/A') }}%</td>
+                <td>{{ row.get('signals', {}).get('signal', 'N/A') }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <div class="empty-state">No comparison results yet.</div>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h2>Charts</h2>
+        {% if images %}
+        <div class="charts-grid">
+          {% for img in images %}
+          <div>
+            <img src="data:image/png;base64,{{ img.data }}" alt="{{ img.name }}">
+            <div class="chart-label">{{ img.name }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">No charts generated yet. Run the batch pipeline first.</div>
+        {% endif %}
+      </div>
+
+      {% if metadata.get('forecast') %}
+      <div class="card">
+        <h2>LSTM Forecast ({{ metadata.get('forecast', {}).get('days', 'N/A') }} points)</h2>
+        <div style="height: 340px;">
+          <canvas id="forecastChart"></canvas>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
 </div>
 
-<!-- ═══ Chart.js Script ══════════════════════════════════════════════ -->
 <script>
-  const metadata = {{ metadata | tojson }};
+  const initialMonitor = {{ monitor | tojson }};
+  const batchMetadata = {{ metadata | tojson }};
 
-  const forecast = metadata.forecast || null;
+  const state = {
+    monitor: initialMonitor,
+    historyPage: 1,
+    historyPageSize: 8,
+    selectedTicker: (initialMonitor.watchlist && initialMonitor.watchlist[0] && initialMonitor.watchlist[0].ticker) || "",
+    historyCache: [],
+  };
+
+  const tabButtons = document.querySelectorAll(".tab");
+  const tabPanels = document.querySelectorAll(".tab-panel");
+
+  function setActiveTab(id) {
+    tabButtons.forEach((button) => button.classList.toggle("active", button.dataset.tab === id));
+    tabPanels.forEach((panel) => panel.classList.toggle("hidden", panel.id !== id));
+  }
+
+  tabButtons.forEach((button) => {
+    button.addEventListener("click", () => setActiveTab(button.dataset.tab));
+  });
+
+  document.getElementById("jumpToBatchBtn").addEventListener("click", () => {
+    setActiveTab("batchTab");
+    document.getElementById("batchTab").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  async function apiFetch(url, options = {}) {
+    const response = await fetch(url, {
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      ...options,
+    });
+    const contentType = response.headers.get("content-type") || "";
+    const body = contentType.includes("application/json") ? await response.json() : await response.text();
+    if (!response.ok) {
+      const message = typeof body === "string" ? body : body.error || "Request failed";
+      throw new Error(message);
+    }
+    return body;
+  }
+
+  function fmtConfidence(value) {
+    if (value === null || value === undefined || value === "") return "N/A";
+    const numeric = Number(value);
+    if (Number.isNaN(numeric)) return String(value);
+    return `${(numeric * 100).toFixed(1)}%`;
+  }
+
+  function fmtPercent(value) {
+    if (value === null || value === undefined || value === "") return "N/A";
+    const numeric = Number(value);
+    if (Number.isNaN(numeric)) return String(value);
+    return `${numeric.toFixed(2)}%`;
+  }
+
+  function escapeHtml(text) {
+    return String(text ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#39;");
+  }
+
+  function actionClass(action) {
+    const value = String(action || "").toUpperCase();
+    if (value === "BUY") return "buy";
+    if (value === "SELL") return "sell";
+    if (value === "HOLD") return "hold";
+    return "dim";
+  }
+
+  function stanceClass(stance) {
+    const value = String(stance || "").toUpperCase();
+    if (value === "BULLISH") return "bullish";
+    if (value === "BEARISH") return "bearish";
+    if (value === "NEUTRAL") return "neutral";
+    return "dim";
+  }
+
+  function severityClass(severity) {
+    const value = String(severity || "").toLowerCase();
+    if (value === "warning") return "warn";
+    if (value === "error" || value === "critical") return "bad";
+    return "info";
+  }
+
+  function renderSparkline() {
+    const ticker = state.selectedTicker;
+    document.getElementById("sparklineTicker").textContent = ticker || "N/A";
+    if (!ticker) {
+      document.getElementById("sparklineBox").innerHTML = '<div class="empty-state" style="margin:16px;">Add a ticker to see the latest intraday history strip.</div>';
+      return;
+    }
+
+    const records = state.historyCache.filter((item) => String(item.ticker || item.symbol || "").toUpperCase() === ticker);
+    const values = records
+      .map((record) => {
+        const candidate = record.price ?? record.close ?? record.last_price ?? record.value ?? record.mean ?? record.signal_price;
+        const numeric = Number(candidate);
+        return Number.isFinite(numeric) ? numeric : null;
+      })
+      .filter((value) => value !== null)
+      .slice(0, 48)
+      .reverse();
+
+    if (!values.length) {
+      document.getElementById("sparklineBox").innerHTML = '<div class="empty-state" style="margin:16px;">No numeric history found yet for this ticker.</div>';
+      return;
+    }
+
+    const width = 840;
+    const height = 180;
+    const pad = 18;
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const span = Math.max(max - min, 1e-6);
+    const points = values.map((value, index) => {
+      const x = pad + ((width - pad * 2) * index) / Math.max(values.length - 1, 1);
+      const y = height - pad - ((height - pad * 2) * (value - min)) / span;
+      return [x, y];
+    });
+    const path = points.map(([x, y], index) => `${index === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+    const last = values[values.length - 1];
+    const first = values[0];
+    const delta = first ? ((last - first) / first) * 100 : 0;
+    const fillPath = `${path} L ${width - pad} ${height - pad} L ${pad} ${height - pad} Z`;
+
+    document.getElementById("sparklineBox").innerHTML = `
+      <svg viewBox="0 0 ${width} ${height}" width="100%" height="180" preserveAspectRatio="none" role="img" aria-label="Intraday sparkline">
+        <defs>
+          <linearGradient id="sparkFill" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="rgba(124, 247, 196, 0.34)"></stop>
+            <stop offset="100%" stop-color="rgba(124, 247, 196, 0.02)"></stop>
+          </linearGradient>
+        </defs>
+        <rect x="0" y="0" width="${width}" height="${height}" fill="transparent"></rect>
+        <path d="${fillPath}" fill="url(#sparkFill)" opacity="0.55"></path>
+        <path d="${path}" fill="none" stroke="#7cf7c4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+      <div style="display:flex;justify-content:space-between;gap:12px;padding:0 16px 16px;color:var(--muted);font-size:0.8rem;">
+        <span>Range: ${min.toFixed(2)} - ${max.toFixed(2)}</span>
+        <span>Latest: ${last.toFixed(2)}</span>
+        <span>${delta >= 0 ? "+" : ""}${delta.toFixed(2)}%</span>
+      </div>
+    `;
+  }
+
+  function renderWatchlist(snapshot) {
+    const watchlist = snapshot.watchlist || [];
+    const tbody = document.getElementById("watchlistBody");
+    if (!watchlist.length) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="10">
+            <div class="empty-state">No watchlist yet. Add a ticker below to start live monitoring.</div>
+          </td>
+        </tr>
+      `;
+      document.getElementById("sparklineTickerSelect").innerHTML = '<option value="">No tickers yet</option>';
+      state.selectedTicker = "";
+      renderSparkline();
+      return;
+    }
+
+    tbody.innerHTML = watchlist.map((item) => `
+      <tr data-ticker="${escapeHtml(item.ticker)}">
+        <td>
+          <div class="stack">
+            <strong>${escapeHtml(item.ticker)}</strong>
+            ${item.enabled ? "" : '<span class="badge dim">disabled</span>'}
+          </div>
+          <div class="muted" style="font-size:0.76rem;margin-top:4px;">${escapeHtml(item.reason || "")}</div>
+        </td>
+        <td><span class="badge info">${escapeHtml(item.asset_type || "stock")}</span></td>
+        <td><span class="badge dim">${escapeHtml(item.interval || "15m")}</span></td>
+        <td>
+          <span class="badge ${actionClass(item.action)}">${escapeHtml(item.action || "HOLD")}</span>
+          <div style="margin-top:6px;"><span class="badge ${stanceClass(item.stance)}">${escapeHtml(item.stance || "NEUTRAL")}</span></div>
+        </td>
+        <td>
+          <div>${escapeHtml(fmtConfidence(item.confidence))}</div>
+          <div class="progress"><span style="width:${Math.max(0, Math.min(100, (Number(item.confidence) || 0) * 100))}%;"></span></div>
+        </td>
+        <td>${escapeHtml(item.freshness || "unknown")}</td>
+        <td>${escapeHtml(item.model_age || "N/A")}</td>
+        <td>${escapeHtml(item.sentiment_status || "news unavailable")}</td>
+        <td>${escapeHtml(item.last_update || "N/A")}</td>
+        <td>
+          <div class="stack">
+            <button class="btn" type="button" data-action="retrain" data-ticker="${escapeHtml(item.ticker)}">Retrain</button>
+            <button class="btn danger" type="button" data-action="remove" data-ticker="${escapeHtml(item.ticker)}">Remove</button>
+          </div>
+        </td>
+      </tr>
+    `).join("");
+
+    document.getElementById("sparklineTickerSelect").innerHTML = watchlist
+      .map((item) => `<option value="${escapeHtml(item.ticker)}">${escapeHtml(item.ticker)}</option>`)
+      .join("");
+
+    if (!state.selectedTicker || !watchlist.some((item) => item.ticker === state.selectedTicker)) {
+      state.selectedTicker = watchlist[0].ticker;
+    }
+    document.getElementById("sparklineTickerSelect").value = state.selectedTicker;
+    renderSparkline();
+  }
+
+  function renderEvents(snapshot) {
+    const events = snapshot.recent_events || [];
+    const container = document.getElementById("eventLog");
+    if (!events.length) {
+      container.innerHTML = '<div class="empty-state">No alerts yet. The monitor worker will populate this as signals change.</div>';
+      return;
+    }
+
+    container.innerHTML = events.map((event) => `
+      <div class="event">
+        <div class="top">
+          <div class="stack">
+            <span class="badge ${severityClass(event.severity)}">${escapeHtml(event.severity || "info")}</span>
+            ${event.ticker ? `<span class="badge dim">${escapeHtml(event.ticker)}</span>` : ""}
+            ${event.action ? `<span class="badge ${actionClass(event.action)}">${escapeHtml(event.action)}</span>` : ""}
+          </div>
+          <div class="meta">${escapeHtml(event.timestamp || "N/A")}</div>
+        </div>
+        <div class="message">${escapeHtml(event.message || "No message")}</div>
+        ${event.details ? `<div class="meta" style="margin-top:6px;">${escapeHtml(event.details)}</div>` : ""}
+      </div>
+    `).join("");
+  }
+
+  async function loadMonitorHistory(page = state.historyPage) {
+    const params = new URLSearchParams({
+      page: String(page),
+      page_size: String(state.historyPageSize),
+    });
+    if (state.selectedTicker) params.set("ticker", state.selectedTicker);
+    const response = await apiFetch(`/api/monitor/history?${params.toString()}`);
+    state.historyPage = response.page;
+    state.historyCache = response.items || [];
+
+    const container = document.getElementById("historyLog");
+    if (!state.historyCache.length) {
+      container.innerHTML = '<div class="empty-state">No history yet for the selected filter.</div>';
+    } else {
+      container.innerHTML = state.historyCache.map((item) => `
+        <div class="event">
+          <div class="top">
+            <div class="stack">
+              <span class="badge ${severityClass(item.severity)}">${escapeHtml(item.severity || "info")}</span>
+              ${item.ticker ? `<span class="badge dim">${escapeHtml(item.ticker)}</span>` : ""}
+              ${item.event_type ? `<span class="badge info">${escapeHtml(item.event_type)}</span>` : ""}
+              ${item.action ? `<span class="badge ${actionClass(item.action)}">${escapeHtml(item.action)}</span>` : ""}
+            </div>
+            <div class="meta">${escapeHtml(item.timestamp || item.created_at || "N/A")}</div>
+          </div>
+          <div class="message">${escapeHtml(item.message || item.reason || item.summary || "History record")}</div>
+        </div>
+      `).join("");
+    }
+    document.getElementById("historySummary").textContent = `Page ${response.page} of ${Math.max(1, Math.ceil((response.total || 0) / state.historyPageSize))} • ${response.total || 0} records`;
+    document.getElementById("historyPrevBtn").disabled = response.page <= 1;
+    document.getElementById("historyNextBtn").disabled = !response.has_more;
+  }
+
+  function renderSnapshot(snapshot) {
+    state.monitor = snapshot;
+    document.querySelector(".hero .chips").innerHTML = `
+      <span class="chip"><strong>${escapeHtml(String(snapshot.status || "idle").toUpperCase())}</strong> monitor</span>
+      <span class="chip"><strong>${escapeHtml(snapshot.updated_at || "N/A")}</strong> last refresh</span>
+      <span class="chip"><strong>${escapeHtml(snapshot.summary?.watchlist_total ?? 0)}</strong> tracked tickers</span>
+      <span class="chip"><strong>${escapeHtml(snapshot.summary?.pending_commands ?? 0)}</strong> queued actions</span>
+      <span class="chip"><strong>${snapshot.summary?.sentiment_enabled ? "enabled" : "disabled"}</strong> sentiment hook</span>
+      <span class="chip"><strong>${escapeHtml(snapshot.summary?.poll_interval_seconds ?? 15)}s</strong> dashboard poll</span>
+    `;
+
+    document.querySelector(".summary-grid").innerHTML = `
+      <div class="summary-card">
+        <div class="label">Bullish / Bearish / Neutral</div>
+        <div class="value">${snapshot.summary?.bullish ?? 0} / ${snapshot.summary?.bearish ?? 0} / ${snapshot.summary?.neutral ?? 0}</div>
+        <div class="caption">Current stance distribution across the watchlist</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">BUY / SELL / HOLD</div>
+        <div class="value">${snapshot.summary?.buy ?? 0} / ${snapshot.summary?.sell ?? 0} / ${snapshot.summary?.hold ?? 0}</div>
+        <div class="caption">Advisory actions derived from the ensemble</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">State Quality</div>
+        <div class="value">${snapshot.summary?.errored ?? 0} err / ${snapshot.summary?.stale ?? 0} stale</div>
+        <div class="caption">Signals degrade to HOLD on stale data or model errors</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Files Present</div>
+        <div class="value">${snapshot.files?.state ? "yes" : "no"} / ${snapshot.files?.config ? "yes" : "no"}</div>
+        <div class="caption">State and config files from the monitor worker</div>
+      </div>
+    `;
+
+    renderWatchlist(snapshot);
+    renderEvents(snapshot);
+  }
+
+  async function refreshMonitor() {
+    const snapshot = await apiFetch("/api/monitor/state");
+    renderSnapshot(snapshot);
+    await loadMonitorHistory(state.historyPage);
+  }
+
+  document.getElementById("refreshNowBtn").addEventListener("click", refreshMonitor);
+  document.getElementById("queueAllRetrainBtn").addEventListener("click", async () => {
+    await apiFetch("/api/monitor/retrain", {
+      method: "POST",
+      body: JSON.stringify({ scope: "all", reason: "dashboard queue all retrain" }),
+    });
+    await refreshMonitor();
+  });
+
+  document.getElementById("watchlistForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const payload = {
+      ticker: document.getElementById("tickerInput").value.trim().toUpperCase(),
+      asset_type: document.getElementById("assetTypeInput").value,
+      interval: document.getElementById("intervalInput").value,
+      enabled: document.getElementById("enabledInput").checked,
+    };
+    await apiFetch("/api/monitor/watchlist", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    event.target.reset();
+    document.getElementById("intervalInput").value = "15m";
+    document.getElementById("enabledInput").checked = true;
+    await refreshMonitor();
+  });
+
+  document.getElementById("clearWatchlistFormBtn").addEventListener("click", () => {
+    document.getElementById("watchlistForm").reset();
+    document.getElementById("intervalInput").value = "15m";
+    document.getElementById("enabledInput").checked = true;
+  });
+
+  document.getElementById("settingsForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await apiFetch("/api/monitor/settings", {
+      method: "PATCH",
+      body: JSON.stringify({
+        sentiment_enabled: document.getElementById("sentimentEnabledInput").checked,
+        poll_interval_seconds: Number(document.getElementById("pollIntervalInput").value || 15),
+      }),
+    });
+    await refreshMonitor();
+  });
+
+  document.getElementById("refreshConfigBtn").addEventListener("click", refreshMonitor);
+
+  document.getElementById("watchlistBody").addEventListener("click", async (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    const ticker = button.dataset.ticker;
+    if (button.dataset.action === "remove") {
+      await apiFetch("/api/monitor/watchlist", {
+        method: "DELETE",
+        body: JSON.stringify({ ticker }),
+      });
+      if (state.selectedTicker === ticker) {
+        state.selectedTicker = "";
+      }
+      await refreshMonitor();
+      return;
+    }
+    if (button.dataset.action === "retrain") {
+      await apiFetch("/api/monitor/retrain", {
+        method: "POST",
+        body: JSON.stringify({ ticker, reason: "manual retrain from ticker row" }),
+      });
+      await refreshMonitor();
+    }
+  });
+
+  document.getElementById("watchlistBody").addEventListener("click", (event) => {
+    if (event.target.closest("button[data-action]")) return;
+    const row = event.target.closest("tr[data-ticker]");
+    if (!row) return;
+    state.selectedTicker = row.dataset.ticker;
+    document.getElementById("sparklineTickerSelect").value = state.selectedTicker;
+    renderSparkline();
+    loadMonitorHistory(1);
+  });
+
+  document.getElementById("sparklineTickerSelect").addEventListener("change", (event) => {
+    state.selectedTicker = event.target.value;
+    state.historyPage = 1;
+    renderSparkline();
+    loadMonitorHistory(1);
+  });
+
+  document.getElementById("historyPrevBtn").addEventListener("click", () => {
+    if (state.historyPage > 1) {
+      loadMonitorHistory(state.historyPage - 1);
+    }
+  });
+
+  document.getElementById("historyNextBtn").addEventListener("click", () => {
+    loadMonitorHistory(state.historyPage + 1);
+  });
+
+  async function initMonitorPolling() {
+    try {
+      await refreshMonitor();
+    } catch (error) {
+      console.error(error);
+      document.getElementById("eventLog").innerHTML = `
+        <div class="empty-state">
+          Unable to load live monitor state yet. The batch dashboard still works, and the monitor worker can populate output/ files later.
+        </div>
+      `;
+      if (state.selectedTicker) {
+        renderSparkline();
+      }
+    }
+
+    setInterval(async () => {
+      try {
+        await refreshMonitor();
+      } catch (error) {
+        console.warn("monitor refresh failed", error);
+      }
+    }, 15000);
+  }
+
+  initMonitorPolling();
+
+  // Batch forecast chart
+  const forecast = batchMetadata.forecast || null;
   if (forecast && forecast.mean) {
-    const labels = forecast.forecast_dates || forecast.mean.map((_, i) => 'Day ' + (i + 1));
-    const meanData  = forecast.mean;
+    const labels = forecast.forecast_dates || forecast.mean.map((_, i) => `Point ${i + 1}`);
+    const meanData = forecast.mean;
     const upperData = forecast.upper || [];
     const lowerData = forecast.lower || [];
-
-    const ctx = document.getElementById('forecastChart').getContext('2d');
-    new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: labels,
-        datasets: [
-          {
-            label: 'Upper (95th pctl)',
-            data: upperData,
-            borderColor: 'rgba(255, 165, 0, 0.4)',
-            borderWidth: 1,
-            pointRadius: 0,
-            fill: false,
-            order: 2
-          },
-          {
-            label: 'Lower (5th pctl)',
-            data: lowerData,
-            borderColor: 'rgba(255, 165, 0, 0.4)',
-            borderWidth: 1,
-            pointRadius: 0,
-            fill: '-1',
-            backgroundColor: 'rgba(255, 165, 0, 0.2)',
-            order: 3
-          },
-          {
-            label: 'Forecast Mean',
-            data: meanData,
-            borderColor: '#00ff88',
-            borderWidth: 2,
-            pointRadius: 2,
-            pointBackgroundColor: '#00ff88',
-            fill: false,
-            order: 1
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: true,
-        plugins: {
-          legend: {
-            labels: { color: '#e0e0e0', font: { family: 'monospace' } }
-          }
-        },
-        scales: {
-          x: {
-            ticks: {
-              color: '#888',
-              maxRotation: 45,
-              font: { size: 10 }
+    const canvas = document.getElementById("forecastChart");
+    if (canvas) {
+      new Chart(canvas.getContext("2d"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Upper",
+              data: upperData,
+              borderColor: "rgba(106, 167, 255, 0.38)",
+              borderWidth: 1,
+              pointRadius: 0,
+              fill: false,
             },
-            grid: { color: '#2a2a2a' }
+            {
+              label: "Lower",
+              data: lowerData,
+              borderColor: "rgba(255, 191, 102, 0.42)",
+              borderWidth: 1,
+              pointRadius: 0,
+              fill: "-1",
+              backgroundColor: "rgba(255, 191, 102, 0.10)",
+            },
+            {
+              label: "Forecast Mean",
+              data: meanData,
+              borderColor: "#7cf7c4",
+              borderWidth: 2,
+              pointRadius: 2,
+              pointBackgroundColor: "#7cf7c4",
+              fill: false,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: "#e5eefc", font: { family: "monospace" } },
+            },
           },
-          y: {
-            ticks: { color: '#888' },
-            grid: { color: '#2a2a2a' },
-            title: {
-              display: true,
-              text: 'Price (USD)',
-              color: '#888'
-            }
-          }
-        }
-      }
-    });
+          scales: {
+            x: {
+              ticks: { color: "#8aa0bf", maxRotation: 45, font: { size: 10 } },
+              grid: { color: "rgba(255,255,255,0.06)" },
+            },
+            y: {
+              ticks: { color: "#8aa0bf" },
+              grid: { color: "rgba(255,255,255,0.06)" },
+            },
+          },
+        },
+      });
+    }
   }
 </script>
-
 </body>
 </html>

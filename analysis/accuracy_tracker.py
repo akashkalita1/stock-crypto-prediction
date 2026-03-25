@@ -45,8 +45,9 @@ def build_accuracy_log(
     abs_error = np.abs(actual - predicted)
     pct_error = abs_error / np.where(actual == 0, 1.0, np.abs(actual)) * 100
 
-    # Direction: each series compared against its own previous value.
-    # Row 0 has no predecessor so its direction fields are NaN.
+    # Direction: compare both actual and predicted prices against the last
+    # known actual close. Row 0 has no predecessor so its direction fields
+    # are NaN.
     direction_actual = np.empty(len(actual))
     direction_pred = np.empty(len(actual))
     direction_correct = np.empty(len(actual))
@@ -57,7 +58,7 @@ def build_accuracy_log(
 
     if len(actual) > 1:
         direction_actual[1:] = np.sign(actual[1:] - actual[:-1])
-        direction_pred[1:] = np.sign(predicted[1:] - predicted[:-1])
+        direction_pred[1:] = np.sign(predicted[1:] - actual[:-1])
         direction_correct[1:] = (direction_actual[1:] == direction_pred[1:]).astype(float)
 
     log = pd.DataFrame({

@@ -126,6 +126,7 @@ def run_comparison(
                 lstm_model, last_window, forecast_days,
                 lstm_feat_scaler, lstm_tgt_scaler, device_choice.device,
                 interval=interval,
+                last_timestamp=df.index[-1],
             )
 
             # 8. Signals
@@ -133,7 +134,7 @@ def run_comparison(
             signals_dict = compute_signals(df, forecast_prices=forecast_mean)
 
             # 9. Risk metrics
-            risk_dict = compute_risk_metrics(df)
+            risk_dict = compute_risk_metrics(df, interval=interval, ticker=ticker)
 
             # 10. Build result
             current_close = float(df["Close"].iloc[-1])

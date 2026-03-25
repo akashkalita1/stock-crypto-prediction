@@ -28,8 +28,9 @@ def _safe_end_date(end: str) -> str:
       3. Skip weekends (Sat/Sun) by rolling back to Friday.
     """
     end_dt = pd.Timestamp(end).normalize()
-    today = pd.Timestamp.utcnow().normalize().tz_localize(None)
-    now_utc_hour = pd.Timestamp.utcnow().hour
+    now_utc = pd.Timestamp.now("UTC")
+    today = now_utc.normalize().tz_localize(None)
+    now_utc_hour = now_utc.hour
 
     if end_dt >= today:
         candidate = today
@@ -73,8 +74,18 @@ def fetch_ohlcv(ticker: str, start: str, end: str, interval: str = "1d") -> pd.D
                 f"your date range."
             )
 
+    # yfinance treats `end` as exclusive, so step forward one day to make the
+    # user-facing end date inclusive.
+    download_end = (pd.Timestamp(safe_end) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+
     print(f"[data] Downloading {ticker} from {start} to {safe_end} (interval={interval}) ...")
-    df = yf.download(ticker, start=start, end=safe_end, interval=interval, progress=False)
+    df = yf.download(
+        ticker,
+        start=start,
+        end=download_end,
+        interval=interval,
+        progress=False,
+    )
 
     if df.empty:
         raise ValueError(
