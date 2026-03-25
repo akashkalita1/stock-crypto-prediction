@@ -90,6 +90,14 @@ def parse_args() -> argparse.Namespace:
         help="Number of business days to forecast ahead (default: 30)",
     )
     parser.add_argument(
+        "--interval",
+        type=str,
+        default="1d",
+        choices=["1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h",
+                 "1d", "1wk", "1mo"],
+        help="Data granularity. Intraday intervals have yfinance history limits.",
+    )
+    parser.add_argument(
         "--invest-report",
         action="store_true",
         help="Run signal and risk analysis and include them in the JSON output",
@@ -124,6 +132,12 @@ def main() -> None:
 
     seed_everything()
 
+    INTRADAY_INTERVALS = {"1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h"}
+    if args.interval in INTRADAY_INTERVALS:
+        print(f"[intraday] Interval  : {args.interval}")
+        print(f"[intraday] Note      : yfinance limits history for this interval.")
+        print(f"[intraday] Forecasts : clock-time bars, not business days.")
+
     # ════════════════════════════════════════════════════════════════════════
     # Comparison mode — multiple tickers
     # ════════════════════════════════════════════════════════════════════════
@@ -131,6 +145,7 @@ def main() -> None:
         ticker_list = [t.strip() for t in args.tickers.split(",")]
         results = run_comparison(
             ticker_list, args.start, args.end, args.forecast_days, config,
+            interval=args.interval,
         )
 
         with open("output/comparison_results.json", "w") as f:
@@ -145,10 +160,10 @@ def main() -> None:
     # ════════════════════════════════════════════════════════════════════════
     else:
         # ── 1. Data Ingestion ───────────────────────────────────────────────
-        raw_df = fetch_ohlcv(args.ticker, args.start, args.end)
+        raw_df = fetch_ohlcv(args.ticker, args.start, args.end, interval=args.interval)
 
         # ── 2. Feature Engineering ──────────────────────────────────────────
-        df = prepare_features(raw_df)
+        df = prepare_features(raw_df, interval=args.interval)
 
         # ── 3. Feature Overview Chart ───────────────────────────────────────
         plot_feature_overview(df, args.ticker)
@@ -201,6 +216,7 @@ def main() -> None:
         forecast_dict = forecast(
             lstm_model, last_window, args.forecast_days,
             lstm_feat_scaler, lstm_tgt_scaler, device_choice.device,
+            interval=args.interval,
         )
         plot_forecast(df, forecast_dict, args.ticker, "output")
 

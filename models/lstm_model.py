@@ -192,6 +192,7 @@ def forecast(
     feature_scaler: MinMaxScaler,
     target_scaler: MinMaxScaler,
     device: torch.device,
+    interval: str = "1d",
 ) -> dict:
     """Produce an *n_days* forward forecast with Monte Carlo Dropout confidence
     intervals via autoregressive rollout.
@@ -253,11 +254,25 @@ def forecast(
     lower = np.percentile(mc_predictions, 5, axis=0)
     upper = np.percentile(mc_predictions, 95, axis=0)
 
-    forecast_dates = (
-        pd.bdate_range(start=datetime.today(), periods=n_days)
-        .strftime("%Y-%m-%d")
-        .tolist()
-    )
+    if interval == "1d":
+        forecast_dates = pd.bdate_range(
+            start=pd.Timestamp.today() + pd.Timedelta(days=1),
+            periods=n_days,
+        )
+    else:
+        freq_map = {
+            "1m": "1min", "2m": "2min", "5m": "5min",
+            "15m": "15min", "30m": "30min", "60m": "60min",
+            "1h": "60min", "90m": "90min",
+        }
+        freq = freq_map.get(interval, "1min")
+        forecast_dates = pd.date_range(
+            start=pd.Timestamp.now().ceil(freq),
+            periods=n_days,
+            freq=freq,
+        )
+
+    forecast_dates = forecast_dates.strftime("%Y-%m-%d %H:%M").tolist()
 
     return {
         "mean": mean.tolist(),

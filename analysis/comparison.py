@@ -24,6 +24,7 @@ def run_comparison(
     end: str,
     forecast_days: int,
     cfg,
+    interval: str = "1d",
 ) -> list:
     """Run the full pipeline for every ticker and return a list of result dicts.
 
@@ -41,6 +42,9 @@ def run_comparison(
     cfg : module
         The project ``config`` module (passed explicitly so callers
         don't need to import it separately).
+    interval : str
+        Bar size passed through to ``fetch_ohlcv``, ``prepare_features``,
+        and ``forecast``.  Defaults to ``"1d"``.
 
     Returns
     -------
@@ -59,10 +63,10 @@ def run_comparison(
 
         try:
             # 1. Ingest
-            raw_df = fetch_ohlcv(ticker, start, end)
+            raw_df = fetch_ohlcv(ticker, start, end, interval=interval)
 
             # 2. Feature engineering
-            df = prepare_features(raw_df)
+            df = prepare_features(raw_df, interval=interval)
 
             # 3. Sequence creation + train/test split
             feature_data = df[cfg.FEATURE_COLUMNS].values
@@ -101,6 +105,7 @@ def run_comparison(
             forecast_dict = forecast(
                 lstm_model, last_window, forecast_days,
                 lstm_feat_scaler, lstm_tgt_scaler, device_choice.device,
+                interval=interval,
             )
 
             # 8. Signals

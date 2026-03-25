@@ -43,15 +43,33 @@ def add_rsi(df: pd.DataFrame, period: int = 14) -> pd.DataFrame:
     return df
 
 
-def prepare_features(df: pd.DataFrame) -> pd.DataFrame:
+BARS_PER_DAY = {
+    "1m": 390, "2m": 195, "5m": 78, "15m": 26,
+    "30m": 13, "60m": 7, "1h": 7, "90m": 5,
+    "1d": 1, "1wk": 1, "1mo": 1,
+}
+
+
+def prepare_features(df: pd.DataFrame, interval: str = "1d") -> pd.DataFrame:
     """Run the full feature-engineering pipeline and drop incomplete rows.
+
+    Window sizes are scaled by the number of bars per trading day for the
+    given *interval* so that indicators cover equivalent calendar periods
+    regardless of granularity.
 
     Returns a copy so the caller's original DataFrame is untouched.
     """
+    bars = BARS_PER_DAY.get(interval, 1)
+    short_window = max(7 * bars, 2)
+    long_window = max(30 * bars, 2)
+    rsi_window = max(14 * bars, 2)
+    vol_window = max(bars, 2)
+
     df = df.copy()
-    df = add_rolling_averages(df)
-    df = add_volatility(df)
-    df = add_rsi(df)
+    df["SMA_7"] = df["Close"].rolling(window=short_window).mean()
+    df["SMA_30"] = df["Close"].rolling(window=long_window).mean()
+    df = add_volatility(df, window=vol_window)
+    df = add_rsi(df, period=rsi_window)
     df.dropna(inplace=True)
     print(f"[features] Engineered features. Shape after dropping NaNs: {df.shape}")
     return df
